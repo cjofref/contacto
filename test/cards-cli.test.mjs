@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync, cpSync, mkdirSync, symlinkSync, existsSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, cpSync, mkdirSync, symlinkSync, existsSync, readdirSync, rmSync, lstatSync, readlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -302,6 +302,16 @@ test('una tarjeta dada de baja queda solo con su index.html neutro en disco', ()
     assert.match(html, /<meta name="robots" content="noindex">/);
     assert.doesNotMatch(html, /Otra|Persona|56900000003|otra@ejemplo/);
     assert.deepEqual(manifiesto(repo).slugs, [OTRA, RAIZ_SLUG].sort(), 'la baja conserva su carpeta en el manifiesto');
+
+    // El regreso: enable + build devuelve los idiomas y el vCard.
+    assert.equal(cli(db, 'enable', OTRA).status, 0);
+    const otra = build(repo);
+    assert.equal(otra.status, 0, otra.stderr);
+    for (const ruta of ['es/index.html', 'pt/index.html', 'fr/index.html', 'zh/index.html', 'contacto.vcf']) {
+      assert.ok(existsSync(join(repo, OTRA, ruta)), `falta ${OTRA}/${ruta} tras enable`);
+    }
+    assert.match(readFileSync(join(repo, OTRA, 'contacto.vcf'), 'utf8'), /56900000003/);
+    assert.match(readFileSync(join(repo, OTRA, 'index.html'), 'utf8'), /<h1 class="hl" id="nombre">Otra Persona<\/h1>/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -318,6 +328,76 @@ test('build se ejecuta igual si se invoca por una ruta con symlink y rechaza arg
     const mal = build(repo, RAIZ_SLUG);
     assert.equal(mal.status, 1);
     assert.match(mal.stderr, /argumentos de más/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// Copia del árbol del repo temporal (rutas → contenido o destino del enlace) para comprobar que nada cambió.
+function foto(dir, rel = '') {
+  const out = {};
+  for (const nombre of readdirSync(join(dir, rel)).sort()) {
+    const r = rel ? `${rel}/${nombre}` : nombre;
+    const info = lstatSync(join(dir, r));
+    if (info.isSymbolicLink()) out[r] = `-> ${readlinkSync(join(dir, r))}`;
+    else if (info.isDirectory()) Object.assign(out, foto(dir, r));
+    else out[r] = readFileSync(join(dir, r), 'utf8');
+  }
+  return out;
+}
+
+test('build rechaza --db de otra base y no toca el repo', () => {
+  const { dir, repo } = repoTemporal();
+  try {
+    const otraBase = baseTemporal();
+    const antes = foto(repo);
+    const r = build(repo, '--db', otraBase);
+    assert.equal(r.status, 1, r.stdout);
+    assert.match(r.stderr, /build no recibe --db/);
+    assert.deepEqual(foto(repo), antes, 'el repo temporal cambió');
+    const propia = build(repo, '--db', join(repo, 'data/cards.json'));
+    assert.equal(propia.status, 0, propia.stderr);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('build sale sin borrar nada si una carpeta vigente es symlink', () => {
+  const { dir, repo } = repoTemporal();
+  try {
+    const fuera = join(dir, 'fuera');
+    mkdirSync(fuera);
+    writeFileSync(join(fuera, 'dato.txt'), 'no borrar');
+    symlinkSync(fuera, join(repo, OTRA));
+    const obsoleta = 'viej000001';
+    mkdirSync(join(repo, obsoleta));
+    writeFileSync(join(repo, obsoleta, 'index.html'), 'x');
+    writeFileSync(join(repo, 'data/build-manifest.json'), JSON.stringify({ version: 1, slugs: [OTRA, obsoleta] }));
+    const antes = foto(repo);
+    const r = build(repo);
+    assert.equal(r.status, 1, r.stdout);
+    assert.match(r.stderr, new RegExp(`${OTRA}: no se puede generar la carpeta \\(es un symlink\\)`));
+    assert.deepEqual(foto(repo), antes, 'build tocó el disco antes de fallar');
+    assert.deepEqual(readdirSync(fuera), ['dato.txt']);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('build reemplaza un archivo generado que es symlink sin escribir en su destino', () => {
+  const { dir, repo } = repoTemporal();
+  try {
+    assert.equal(build(repo).status, 0);
+    const fuera = join(dir, 'fuera.vcf');
+    writeFileSync(fuera, 'no tocar');
+    const vcf = join(repo, OTRA, 'contacto.vcf');
+    rmSync(vcf);
+    symlinkSync(fuera, vcf);
+    const r = build(repo);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(readFileSync(fuera, 'utf8'), 'no tocar');
+    assert.ok(lstatSync(vcf).isFile(), 'contacto.vcf sigue siendo symlink');
+    assert.match(readFileSync(vcf, 'utf8'), /^BEGIN:VCARD/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

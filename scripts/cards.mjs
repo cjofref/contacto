@@ -15,7 +15,7 @@
 import {
   readFileSync, writeFileSync, mkdirSync, realpathSync, lstatSync, readdirSync, rmSync, existsSync,
 } from 'node:fs';
-import { dirname, join, sep } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { IDIOMAS, loadDb, saveDb, validateDb, newSlug } from './cards-db.mjs';
@@ -131,6 +131,8 @@ function motivoParaNoTocar(raiz, nombre) {
   return null;
 }
 
+const real = (ruta) => (existsSync(ruta) ? realpathSync(ruta) : resolve(ruta));
+
 function leerManifiesto(raiz) {
   const ruta = join(raiz, MANIFIESTO);
   if (!existsSync(ruta)) return [];
@@ -153,6 +155,14 @@ function build(raiz, db) {
   const slugs = db.cards.map((c) => c.slug).sort();
   const previos = leerManifiesto(raiz);
 
+  // Las carpetas vigentes se comprueban antes de borrar nada: si una no sirve, build sale sin tocar el disco.
+  const existentes = slugs.filter((slug) => {
+    const motivo = motivoParaNoTocar(raiz, slug);
+    if (motivo === 'no existe') return false;
+    if (motivo) throw new ErrorUso(`${slug}: no se puede generar la carpeta (${motivo})`);
+    return true;
+  });
+
   for (const nombre of previos) {
     if (slugs.includes(nombre)) continue;
     const motivo = motivoParaNoTocar(raiz, nombre);
@@ -165,12 +175,7 @@ function build(raiz, db) {
     console.log(`borrada ${nombre}/`);
   }
 
-  for (const slug of slugs) {
-    const motivo = motivoParaNoTocar(raiz, slug);
-    if (motivo === 'no existe') continue;
-    if (motivo) throw new ErrorUso(`${slug}: no se puede generar la carpeta (${motivo})`);
-    podar(join(raiz, slug), slug, sitio);
-  }
+  for (const slug of existentes) podar(join(raiz, slug), slug, sitio);
 
   for (const [ruta, contenido] of sitio) {
     const destino = join(raiz, ruta);
@@ -181,14 +186,15 @@ function build(raiz, db) {
   console.log(`escritos ${sitio.size} archivos; manifiesto con ${slugs.length} tarjetas`);
 }
 
-// Borra dentro de <slug>/ todo lo que no esté en el sitio generado ni sea carpeta de algo generado.
+// Borra dentro de <slug>/ todo lo que no esté en el sitio generado ni sea carpeta de algo generado,
+// y lo generado que no sea archivo regular (writeFileSync sobre un symlink escribiría en su destino).
 // rmSync sobre un symlink borra el enlace, nunca su destino.
 function podar(dir, relativo, sitio) {
   for (const nombre of readdirSync(dir)) {
     const rel = `${relativo}/${nombre}`;
     const ruta = join(dir, nombre);
-    if (sitio.has(rel)) continue;
     const info = lstatSync(ruta);
+    if (sitio.has(rel) && info.isFile()) continue;
     const contieneGenerado = [...sitio.keys()].some((k) => k.startsWith(`${rel}/`));
     if (info.isDirectory() && contieneGenerado) {
       podar(ruta, rel, sitio);
@@ -256,7 +262,12 @@ function main(argv) {
       return;
     }
     case 'build': {
-      build(RAIZ, cargar(ruta));
+      // La salida va siempre a este repo; otra base dejaría la raíz publicada con datos ajenos.
+      const base = join(RAIZ, 'data/cards.json');
+      if (values.db !== undefined && real(values.db) !== real(base)) {
+        throw new ErrorUso('build no recibe --db: genera siempre desde data/cards.json del repo');
+      }
+      build(RAIZ, cargar(base));
       return;
     }
     default:
