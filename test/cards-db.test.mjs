@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, readFileSync, existsSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadDb, saveDb, validateDb, newSlug, RESERVADAS } from '../scripts/cards-db.mjs';
 
@@ -24,8 +24,10 @@ const tarjeta = (extra = {}) => ({
 });
 const base = (...cards) => ({ version: 1, cards: cards.length ? cards : [tarjeta()] });
 const tmp = () => mkdtempSync(join(tmpdir(), 'cards-db-'));
+// saveDb escribe en <ruta>.<pid>.tmp; aquí corre en este mismo proceso.
+const tmpDe = (ruta) => `${ruta}.${process.pid}.tmp`;
 
-// Comprueba que haya al menos un error y que todos nombren el campo esperado.
+// Comprueba que haya al menos un error y que alguno nombre el campo esperado.
 function fallaEn(db, campo) {
   const errores = validateDb(db);
   assert.ok(errores.length > 0, `se esperaba un error en ${campo}`);
@@ -62,6 +64,9 @@ test('firstName vacío falla', () => fallaEn(base(tarjeta({ firstName: ' ' })), 
 test('campo desconocido falla', () => fallaEn(base(tarjeta({ apodo: 'x' })), 'apodo'));
 test('slug con formato inválido falla', () => fallaEn(base(tarjeta({ slug: 'ABC' })), 'slug'));
 test('active no booleano falla', () => fallaEn(base(tarjeta({ active: 'si' })), 'active'));
+test('clave desconocida en el nivel superior falla (saveDb la perdería)', () => {
+  fallaEn({ ...base(), notas: 'x' }, 'notas: campo desconocido');
+});
 
 test('slug repetido falla', () => {
   fallaEn(base(tarjeta(), tarjeta({ root: false })), 'repetido');
@@ -74,13 +79,17 @@ test('dos tarjetas root fallan nombrando root', () => {
 test('ninguna tarjeta root falla', () => fallaEn(base(tarjeta({ root: false })), 'root'));
 test('la tarjeta raíz inactiva falla', () => fallaEn(base(tarjeta({ active: false })), 'active'));
 
-for (const email of ['a"b@ejemplo.test', 'a<b@ejemplo.test', 'ana@ejemplo.test\nBcc: x@y.z']) {
+for (const email of ['a"b@ejemplo.test', 'a<b@ejemplo.test', 'ana@ejemplo.test\nBcc: x@y.z',
+  'x?subject=y@ejemplo.test', 'a%0Ab@ejemplo.test', 'a#b@ejemplo.test']) {
   test(`email ${JSON.stringify(email)} falla`, () => fallaEn(base(tarjeta({ email })), 'email'));
 }
 
 test('un nombre con carácter de control falla nombrando el campo', () => {
   fallaEn(base(tarjeta({ lastName: 'Prue\x07ba' })), 'lastName');
   fallaEn(base(tarjeta({ role: { en: 'Eng\tineer' } })), 'role.en');
+  for (const control of ['\x7F', '\x85', '\x9F', '\u2028', '\u2029']) {
+    fallaEn(base(tarjeta({ firstName: `A${control}na` })), 'firstName');
+  }
 });
 
 test('caracteres de HTML en el nombre se admiten (se escapan al generar)', () => {
@@ -97,7 +106,7 @@ test('saveDb guarda con 2 espacios, salto final y claves en orden fijo', () => {
   const card = JSON.parse(texto).cards[0];
   assert.deepEqual(Object.keys(card), ['slug', 'active', 'root', 'firstName', 'lastName', 'role', 'phone', 'email', 'linkedin', 'wechat']);
   assert.deepEqual(Object.keys(card.role), ['en', 'es']);
-  assert.ok(!existsSync(`${ruta}.tmp`), 'no debe quedar el .tmp');
+  assert.deepEqual(readdirSync(dirname(ruta)), ['cards.json'], 'no debe quedar el .tmp');
 });
 
 test('saveDb no escribe una base inválida', () => {
@@ -115,7 +124,7 @@ test('un guardado interrumpido no deja la base a medias', () => {
   const antes = readFileSync(ruta, 'utf8');
 
   // Caída a mitad de escritura: queda un .tmp truncado; la base sigue íntegra y cargable.
-  writeFileSync(`${ruta}.tmp`, '{"version": 1, "cards": [{"slug"');
+  writeFileSync(tmpDe(ruta), '{"version": 1, "cards": [{"slug"');
   assert.equal(readFileSync(ruta, 'utf8'), antes);
   assert.deepEqual(validateDb(loadDb(ruta)), []);
 
@@ -123,12 +132,21 @@ test('un guardado interrumpido no deja la base a medias', () => {
   const ruta2 = join(dir, 'otra.json');
   saveDb(ruta2, base());
   const antes2 = readFileSync(ruta2, 'utf8');
-  mkdirSync(`${ruta2}.tmp`);
+  mkdirSync(tmpDe(ruta2));
   assert.throws(() => saveDb(ruta2, base(tarjeta({ firstName: 'Beatriz' }))));
   assert.equal(readFileSync(ruta2, 'utf8'), antes2);
 
   // El siguiente guardado reemplaza el .tmp viejo y termina bien.
   saveDb(ruta, base(tarjeta({ firstName: 'Beatriz' })));
   assert.equal(loadDb(ruta).cards[0].firstName, 'Beatriz');
-  assert.ok(!existsSync(`${ruta}.tmp`));
+  assert.ok(!existsSync(tmpDe(ruta)));
+});
+
+test('si el rename falla, saveDb borra su .tmp y no toca el destino', () => {
+  const dir = tmp();
+  const ruta = join(dir, 'cards.json');
+  mkdirSync(ruta); // el destino es un directorio: el rename falla después de escribir el .tmp
+  assert.throws(() => saveDb(ruta, base()));
+  assert.ok(!existsSync(tmpDe(ruta)), 'no debe quedar el .tmp');
+  assert.deepEqual(readdirSync(ruta), []);
 });

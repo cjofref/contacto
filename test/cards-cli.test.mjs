@@ -148,6 +148,58 @@ test('edit, disable y url de un slug inexistente fallan nombrando slug', () => {
   for (const comando of ['edit', 'disable', 'enable', 'url']) fallaSinTocar(ruta, 'slug', comando, 'noexiste01');
 });
 
+test('una base con forma inválida falla nombrando el campo, sin traza', () => {
+  for (const [campo, contenido] of [
+    ['cards: debe ser una lista', '{"version": 1, "cards": {}}'],
+    ['cards[1]: debe ser un objeto', `{"version": 1, "cards": [{"slug": "${RAIZ_SLUG}"}, null]}`],
+    ['base: JSON inválido', '{"version": 1, "cards": [{"slug"'],
+  ]) {
+    const ruta = baseTemporal();
+    writeFileSync(ruta, contenido);
+    for (const args of [['list'], ['add', ...ALTA], ['edit', RAIZ_SLUG, '--phone', '+56900000009'], ['disable', RAIZ_SLUG], ['url', RAIZ_SLUG]]) {
+      fallaSinTocar(ruta, campo.replace(/[[\]]/g, '\\$&'), ...args);
+      assert.doesNotMatch(cli(ruta, ...args).stderr, /TypeError|\n    at /);
+    }
+  }
+});
+
+test('list no se cae con una tarjeta sin role', () => {
+  const ruta = baseTemporal();
+  writeFileSync(ruta, `{"version": 1, "cards": [{"slug": "${RAIZ_SLUG}", "firstName": "A", "lastName": "B"}]}`);
+  const r = cli(ruta, 'list');
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /sin role\.en/);
+});
+
+test('una base inexistente falla nombrando la base', () => {
+  const ruta = join(mkdtempSync(join(tmpdir(), 'cards-cli-')), 'no-existe.json');
+  for (const comando of ['list', 'validate']) {
+    const r = cli(ruta, comando);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /base: no existe/);
+    assert.doesNotMatch(r.stderr, /\n    at /);
+  }
+});
+
+test('comandos que no usan campos los rechazan en vez de ignorarlos', () => {
+  const ruta = baseTemporal();
+  fallaSinTocar(ruta, 'no recibe campos: --phone', 'disable', RAIZ_SLUG, '--phone', '+56900000009');
+  fallaSinTocar(ruta, 'no recibe campos', 'enable', RAIZ_SLUG, '--email', 'x@y.zz');
+  fallaSinTocar(ruta, 'no recibe campos', 'url', RAIZ_SLUG, '--role-en', 'X');
+  fallaSinTocar(ruta, 'no recibe campos', 'list', '--first-name', 'X');
+  fallaSinTocar(ruta, 'no recibe campos', 'validate', '--wechat', 'abcdef1');
+  fallaSinTocar(ruta, 'argumentos de más', 'list', RAIZ_SLUG);
+  fallaSinTocar(ruta, 'argumentos de más', 'validate', RAIZ_SLUG);
+});
+
+test('importar scripts/cards.mjs no ejecuta el CLI y expone urlDe y aplicarCampos', () => {
+  const codigo = "const m = await import('./scripts/cards.mjs'); console.log(typeof m.urlDe, typeof m.aplicarCampos);";
+  const r = spawnSync(process.execPath, ['--input-type=module', '-e', codigo], { cwd: raiz, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.trim(), 'function function');
+  assert.equal(r.stderr, '');
+});
+
 test('comando desconocido u opción desconocida salen con 1', () => {
   const ruta = baseTemporal();
   assert.equal(cli(ruta, 'borrar', RAIZ_SLUG).status, 1);

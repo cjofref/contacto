@@ -1,11 +1,12 @@
 // Base de datos de tarjetas: data/cards.json. Carga, validación, guardado atómico y slugs.
 // Sin dependencias: lo usan scripts/cards.mjs (único que escribe la base) y el generador.
-import { readFileSync, writeFileSync, renameSync } from 'node:fs';
+import { readFileSync, openSync, writeSync, fsyncSync, closeSync, renameSync, unlinkSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 
 export const IDIOMAS = ['en', 'es', 'pt', 'fr', 'zh'];
 
-// Nombres de carpetas del repo que un slug nunca puede tomar.
+// Nombres de carpetas del repo que un slug nunca puede tomar. Hoy ninguna tiene 10 caracteres,
+// así que SLUG ya las excluye; la comprobación queda por si cambia el formato del slug o la lista.
 export const RESERVADAS = new Set(['assets', 'css', 'docs', 'es', 'fr', 'i18n', 'pt', 'scripts', 'templates', 'test', 'zh', 'data']);
 
 // Orden fijo de las claves al guardar: el diff de cards.json queda estable entre ediciones.
@@ -13,10 +14,11 @@ export const CAMPOS = ['slug', 'active', 'root', 'firstName', 'lastName', 'first
 
 const SLUG = /^[a-z0-9]{10}$/;
 const E164 = /^\+[1-9][0-9]{7,14}$/;
-const EMAIL = /^[^\s@"<>&;,]+@[^\s@"<>&;,]+\.[^\s@"<>&;,]+$/;
+const EMAIL = /^[^\s@"<>&;,?%#]+@[^\s@"<>&;,?%#]+\.[^\s@"<>&;,?%#]+$/;
 const LINKEDIN = /^[A-Za-z0-9-]{3,100}$/;
 const WECHAT = /^[A-Za-z][-_A-Za-z0-9]{5,19}$/;
-const CONTROL = /[\x00-\x1F]/;
+// C0, DEL, C1 y los separadores de línea/párrafo Unicode: rompen el vCard y el HTML.
+const CONTROL = /[\x00-\x1F\x7F-\x9F\u2028\u2029]/;
 const ALFABETO = 'abcdefghijklmnopqrstuvwxyz0123456789';
 
 export function loadDb(ruta) {
@@ -93,6 +95,10 @@ function validarTarjeta(card, prefijo, errores) {
 export function validateDb(db) {
   const errores = [];
   if (db === null || typeof db !== 'object' || Array.isArray(db)) return ['base: debe ser un objeto'];
+  // saveDb solo escribe version y cards: cualquier otra clave se perdería en silencio.
+  for (const clave of Object.keys(db)) {
+    if (clave !== 'version' && clave !== 'cards') errores.push(`${clave}: campo desconocido`);
+  }
   if (db.version !== 1) errores.push('version: debe ser 1');
   if (!Array.isArray(db.cards)) return [...errores, 'cards: debe ser una lista'];
 
@@ -132,15 +138,28 @@ function ordenar(card) {
   return salida;
 }
 
-// Valida y guarda de forma atómica: escribe <ruta>.tmp y lo renombra sobre la base.
-// Si algo falla antes del rename, el archivo anterior queda intacto.
+// Valida y guarda de forma atómica: escribe <ruta>.<pid>.tmp, lo lleva a disco (fsync) y lo
+// renombra sobre la base. El pid evita que dos ejecuciones simultáneas compartan el .tmp.
+// Si algo falla antes del rename, el archivo anterior queda intacto y el .tmp se borra.
 export function saveDb(ruta, db) {
   const errores = validateDb(db);
   if (errores.length) throw new Error(`base inválida:\n${errores.join('\n')}`);
   const texto = `${JSON.stringify({ version: db.version, cards: db.cards.map(ordenar) }, null, 2)}\n`;
-  const tmp = `${ruta}.tmp`;
-  writeFileSync(tmp, texto);
-  renameSync(tmp, ruta);
+  const tmp = `${ruta}.${process.pid}.tmp`;
+  try {
+    const fd = openSync(tmp, 'w');
+    try {
+      writeSync(fd, texto);
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+    renameSync(tmp, ruta);
+  } catch (error) {
+    // Limpieza best-effort: si el .tmp no existe o no se puede borrar, el error que cuenta es el original.
+    try { unlinkSync(tmp); } catch { /* sin .tmp que borrar */ }
+    throw error;
+  }
 }
 
 // Slug aleatorio de 10 caracteres [a-z0-9] que no repite uno existente ni una carpeta reservada.
