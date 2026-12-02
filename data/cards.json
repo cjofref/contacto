@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "slug": "rtd5rfc5rz",
+      "active": true,
+      "root": true,
+      "firstName": "Cristóbal",
+      "lastName": "Jofré",
+      "firstNameAscii": "Cristobal",
+      "role": {
+        "en": "General Manager",
+        "es": "Gerente General",
+        "pt": "Gerente Geral",
+        "fr": "Directeur général",
+        "zh": "总经理"
+      },
+      "roleInline": {
+        "fr": "directeur général"
+      },
+      "phone": "+56931929011",
+      "email": "cjofre@monitorone.com",
+      "linkedin": "cristobaljofre",
+      "wechat": "cjofre13"
+    }
+  ]
+}
