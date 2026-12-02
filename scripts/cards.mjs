@@ -1,17 +1,7 @@
 #!/usr/bin/env node
-// Administra data/cards.json, la base de tarjetas. Es el único archivo que la modifica.
-// Uso: node scripts/cards.mjs <comando> [opciones] [--db <ruta>]
-//   list                     lista las tarjetas
-//   add <campos>             crea una tarjeta activa con slug nuevo
-//   edit <slug> <campos>     cambia campos (nunca el slug); un valor vacío borra un campo opcional
-//   disable <slug>           da de baja la tarjeta (conserva el registro y la URL)
-//   enable <slug>            la reactiva
-//   url <slug>               imprime la URL a grabar en el tag
-//   validate                 valida la base sin modificarla
-//   build                    genera el sitio (raíz y <slug>/), limpia carpetas obsoletas y escribe
-//                            data/build-manifest.json
-// Campos: --first-name --last-name --first-name-ascii --phone --email --linkedin --wechat
-//         --role-<idioma> --role-inline-<idioma>   (idiomas: en es pt fr zh)
+// Administra data/cards.json, la base de tarjetas; es el único archivo que la modifica.
+// Uso: node scripts/cards.mjs <list|add|edit|disable|enable|url|validate|build> [campos] [--db <ruta>]
+// Detalle: README.md (sección de administración de tarjetas)
 import {
   readFileSync, writeFileSync, mkdirSync, realpathSync, lstatSync, readdirSync, rmSync, existsSync,
 } from 'node:fs';
