@@ -134,6 +134,36 @@ for (const p of PAGINAS) {
   });
 }
 
+// Todas las tarjetas de la base: ninguna página (activa o inactiva) muestra teléfono ni correo como texto.
+const textoVisible = (html) => html
+  .replace(/<head>[\s\S]*<\/head>/, '')
+  .replace(/<script>[\s\S]*?<\/script>/g, '')
+  .replace(/<[^>]+>/g, ' ');
+const TARJETAS = JSON.parse(readFileSync(join(raiz, 'data/cards.json'), 'utf8')).cards;
+for (const card of TARJETAS) {
+  const rutas = card.active
+    ? Object.values(locales).map((l) => `${card.slug}/${l.dir}index.html`)
+    : [`${card.slug}/index.html`];
+  for (const ruta of rutas) {
+    test(`[${ruta}] sin teléfono ni correo como texto visible`, () => {
+      const visible = textoVisible(readFileSync(join(raiz, ruta), 'utf8'));
+      const digitos = card.phone.replace(/\D/g, '');
+      assert.ok(!visible.replace(/\D/g, '').includes(digitos), 'teléfono visible');
+      assert.ok(!visible.includes(card.email), 'correo visible');
+      assert.ok(!visible.includes(card.email.split('@')[0] + '@'), 'usuario@ visible');
+    });
+    if (card.active) {
+      test(`[${ruta}] hreflang, noindex y enlaces locales existentes`, () => {
+        const html = readFileSync(join(raiz, ruta), 'utf8');
+        assert.match(html, /<meta name="robots" content="noindex">/);
+        const alternos = [...html.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">/g)];
+        assert.equal(alternos.length, Object.keys(locales).length, 'cuatro alternos y x-default');
+        for (const ref of refsLocales(html)) assert.ok(existsSync(resuelve(ruta, ref)), `no existe ${ref} desde ${ruta}`);
+      });
+    }
+  }
+}
+
 test('Google Fonts en todas las páginas salvo zh-Hans, que usa la pila del sistema', () => {
   for (const p of PAGINAS) {
     const conFuentes = p.hreflang !== 'zh-Hans';

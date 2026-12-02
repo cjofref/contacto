@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildPages, buildSite } from '../scripts/build-pages.mjs';
 
@@ -24,6 +24,24 @@ test('los archivos versionados son idénticos a lo que genera buildSite', () => 
     assert.ok(existsSync(archivo), `falta ${ruta}: corré node scripts/cards.mjs build`);
     assert.equal(readFileSync(archivo, 'utf8'), contenido, `${ruta} está desincronizada: corré node scripts/cards.mjs build`);
   }
+});
+
+test('buildSite cubre todas las tarjetas de data/cards.json con su vCard solo si están activas', () => {
+  const { cards } = JSON.parse(readFileSync(join(raiz, 'data/cards.json'), 'utf8'));
+  const sitio = buildSite();
+  for (const card of cards) {
+    assert.ok(sitio.has(`${card.slug}/index.html`), `falta ${card.slug}/index.html`);
+    assert.equal(sitio.has(`${card.slug}/contacto.vcf`), card.active, `${card.slug}: vCard según active`);
+  }
+});
+
+test('el manifiesto de build coincide con las carpetas <slug>/ existentes y con la base', () => {
+  const { slugs } = JSON.parse(readFileSync(join(raiz, 'data/build-manifest.json'), 'utf8'));
+  const { cards } = JSON.parse(readFileSync(join(raiz, 'data/cards.json'), 'utf8'));
+  const carpetas = readdirSync(raiz)
+    .filter((n) => /^[a-z0-9]{10}$/.test(n) && statSync(join(raiz, n)).isDirectory() && existsSync(join(raiz, n, 'index.html')));
+  assert.deepEqual([...slugs].sort(), carpetas.sort());
+  assert.deepEqual([...slugs].sort(), cards.map((c) => c.slug).sort());
 });
 
 test('una clave que falta en strings.json hace fallar el generador', () => {
