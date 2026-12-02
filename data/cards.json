@@ -22,6 +22,37 @@
       "email": "cjofre@monitorone.com",
       "linkedin": "cristobaljofre",
       "wechat": "cjofre13"
+    },
+    {
+      "slug": "bldjxgr2fs",
+      "active": true,
+      "firstName": "Nicolas",
+      "lastName": "Molina",
+      "role": {
+        "en": "Sales Manager",
+        "es": "Gerente Comercial",
+        "pt": "Gerente Comercial",
+        "fr": "Directeur commercial",
+        "zh": "销售经理"
+      },
+      "phone": "+56958580915",
+      "email": "nmolina@monitorone.com",
+      "linkedin": "nicolas-molina-quintana-b2889b139"
+    },
+    {
+      "slug": "54u1tnvpia",
+      "active": true,
+      "firstName": "Patricio",
+      "lastName": "Ossandon",
+      "role": {
+        "en": "Administration and Finance Manager",
+        "es": "Gerente Administración y Finanzas",
+        "pt": "Gerente de Administração e Finanças",
+        "fr": "Directeur administratif et financier",
+        "zh": "行政与财务经理"
+      },
+      "phone": "+56978776733",
+      "email": "patricio.ossandon@tecnoandina.cl"
     }
   ]
 }
