@@ -14,7 +14,11 @@ if (process.env.NODE_TEST_CONTEXT) {
 const BASE_URL = new URL(process.env.BASE_URL || 'http://localhost:8000/');
 const ARTIFACTS = new URL('./artifacts/', import.meta.url).pathname;
 const VCF_LOCAL = readFileSync(new URL('../contacto.vcf', import.meta.url));
-const { wechatId, locales } = JSON.parse(readFileSync(new URL('../i18n/strings.json', import.meta.url), 'utf8'));
+const { locales } = JSON.parse(readFileSync(new URL('../i18n/strings.json', import.meta.url), 'utf8'));
+// El WeChat es dato de la tarjeta: el de la raíz sale de la tarjeta root de data/cards.json.
+const CARD_RAIZ = JSON.parse(readFileSync(new URL('../data/cards.json', import.meta.url), 'utf8')).cards.find((c) => c.root);
+const wechatId = CARD_RAIZ.wechat;
+const SLUG = CARD_RAIZ.slug;
 const PAGINAS = Object.values(locales);
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 const urlDe = (dir) => new URL(dir, BASE_URL).href;
@@ -254,10 +258,44 @@ async function pagina(browser, p, vp, { sinFuentes = false } = {}) {
   await ctx.close();
 }
 
+// Tarjeta por slug: /<slug>/ redirige por idioma, descarga su propio contacto.vcf y no desborda en 390x844.
+async function tarjetaPorSlug(browser) {
+  const VCF_SLUG = readFileSync(new URL(`../${SLUG}/contacto.vcf`, import.meta.url));
+  const casos = [['es-CL', 'es/'], ['en-US', ''], ['pt-BR', 'pt/'], ['fr-FR', 'fr/'], ['zh-CN', 'zh/'], ['de-DE', '']];
+  for (const [locale, dir] of casos) {
+    const ctx = await nuevoContexto(browser, { locale });
+    const page = await ctx.newPage();
+    const final = await abreRaiz(page, urlDe(`${SLUG}/`));
+    check(final === urlDe(`${SLUG}/${dir}`), `[/${SLUG}/ ${locale}] → /${SLUG}/${dir} (${final})`);
+    await ctx.close();
+  }
+
+  const vp = VIEWPORTS[0];
+  for (const p of PAGINAS) {
+    const etiqueta = `/${SLUG}/${p.dir} ${vp.nombre}`;
+    const ctx = await nuevoContexto(browser, { vp, locale: 'en-US' });
+    const page = await ctx.newPage();
+    await page.goto(p.dir ? urlDe(`${SLUG}/${p.dir}`) : urlDe(`${SLUG}/?lang=en`), { waitUntil: 'load' });
+    await page.evaluate(() => document.fonts.ready);
+    check((await page.locator('html').getAttribute('lang')) === p.htmlLang, `[${etiqueta}] lang=${p.htmlLang}`);
+    check((await page.locator('meta[name="robots"]').getAttribute('content')) === 'noindex', `[${etiqueta}] noindex`);
+    const scroll = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
+    check(scroll.sw <= scroll.cw, `[${etiqueta}] sin scroll horizontal (${scroll.sw} <= ${scroll.cw})`);
+    const [descarga] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('link', { name: p.save, exact: true }).click(),
+    ]);
+    check(descarga.suggestedFilename() === 'contacto.vcf', `[${etiqueta}] descarga contacto.vcf`);
+    check(sha256(await readFile(await descarga.path())) === sha256(VCF_SLUG), `[${etiqueta}] sha256 igual al de /${SLUG}/contacto.vcf`);
+    await ctx.close();
+  }
+}
+
 const browser = await chromium.launch();
 try {
   await redireccion(browser);
   await recuerdo(browser);
+  await tarjetaPorSlug(browser);
   for (const p of PAGINAS.filter((x) => x.code === 'en' || x.code === 'zh')) await wechat(browser, p);
   for (const vp of VIEWPORTS) {
     for (const p of PAGINAS) await pagina(browser, p, vp);

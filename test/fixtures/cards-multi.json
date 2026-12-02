@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "slug": "wechat0001",
+      "active": true,
+      "firstName": "Marta",
+      "lastName": "Ejemplo",
+      "role": { "en": "Sales Lead", "es": "Líder Comercial" },
+      "phone": "+56900000011",
+      "email": "marta@ejemplo.test",
+      "linkedin": "marta-ejemplo",
+      "wechat": "marta_ejemplo1"
+    },
+    {
+      "slug": "soloingles",
+      "active": true,
+      "firstName": "Luis",
+      "lastName": "Muestra",
+      "role": { "en": "Field Technician" },
+      "phone": "+56900000012",
+      "email": "luis@ejemplo.test"
+    },
+    {
+      "slug": "baja000001",
+      "active": false,
+      "firstName": "Elena",
+      "lastName": "Retirada",
+      "role": { "en": "Former Analyst" },
+      "phone": "+56900000013",
+      "email": "elena@ejemplo.test"
+    },
+    {
+      "slug": "hostil0001",
+      "active": true,
+      "firstName": "Eva <b>\"x\"",
+      "lastName": "& {role}",
+      "role": { "en": "Tester" },
+      "phone": "+56900000014",
+      "email": "eva@ejemplo.test"
+    }
+  ]
+}

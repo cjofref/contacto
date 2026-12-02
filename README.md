@@ -1,34 +1,50 @@
 # NFC Contact
 
-Landing de Monitor One para la tarjeta NFC de Cristóbal Jofré. Al tocar el tag con un teléfono se abre `https://cjofref.github.io/contacto/`, que presenta a Monitor One en cinco idiomas (inglés en la raíz, `/es/`, `/pt/`, `/fr/`, `/zh/`) y permite guardar el contacto (`contacto.vcf`, vCard 3.0) en iPhone y Android. Es un sitio estático en GitHub Pages.
+Plataforma de tarjetas NFC de Monitor One. Cada tarjeta tiene su URL: la de Cristóbal Jofré es `https://cjofref.github.io/contacto/` y las demás `https://cjofref.github.io/contacto/<slug>/`. Al tocar el tag con un teléfono se abre la página, que presenta a Monitor One en cinco idiomas (inglés en la raíz de la tarjeta, `/es/`, `/pt/`, `/fr/`, `/zh/`) y permite guardar el contacto de la persona (`contacto.vcf`, vCard 3.0) en iPhone y Android. Es un sitio estático en GitHub Pages.
 
 ## Requisitos
 
 Node 22 o superior. Las dependencias solo sirven para el e2e (`npm install` instala Playwright).
 
-## Editar los datos
+## Administrar tarjetas
 
-- **Datos del contacto**: edita `contacto.vcf` (finales de línea CRLF, líneas de 75 octetos como máximo) y valídalo:
+Los datos de las personas viven en `data/cards.json`, que solo modifica `scripts/cards.mjs` (decisión en [ADR-0003](docs/adr/ADR-0003-plataforma-multi-tarjeta-json.md)). Todo valor se valida antes de guardarse: si algo no cumple, el comando sale con código 1, nombra el campo y no toca el archivo.
+
+- **Alta**: crea la tarjeta con un slug aleatorio de 10 caracteres (no cambia nunca):
+
+  ```sh
+  node scripts/cards.mjs add --first-name Ana --last-name Pérez \
+    --role-en "Sales Manager" --role-es "Gerente Comercial" \
+    --phone +56912345678 --email ana@example.com \
+    --linkedin ana-perez --wechat ana_perez1
+  ```
+
+  Obligatorios: `--first-name`, `--last-name`, `--phone` (con `+`, formato internacional), `--email` y `--role-en`. Opcionales: `--linkedin`, `--wechat`, `--first-name-ascii`, el cargo en `es`, `pt`, `fr` y `zh` (`--role-<idioma>`; sin traducción se muestra el inglés) y `--role-inline-<idioma>`.
+
+- **Edición**: `node scripts/cards.mjs edit <slug> --phone +56987654321`. Un valor vacío (`--wechat ""`) borra un campo opcional. El slug no se edita.
+- **Baja**: `node scripts/cards.mjs disable <slug>`. La URL del tag sigue respondiendo, pero con una página neutra sin datos personales ni vCard. `enable <slug>` la reactiva. La tarjeta de Cristóbal (raíz) no se puede dar de baja.
+- **Consultas**: `list` muestra las tarjetas, `url <slug>` imprime la URL a grabar en el tag y `validate` revisa la base sin modificarla.
+- **Publicar**: genera el sitio y súbelo; GitHub Pages sirve la raíz de `main`.
+
+  ```sh
+  node scripts/cards.mjs build
+  git add -A && git commit -m "feat(cards): alta de <nombre>" && git push origin main
+  ```
+
+  `build` escribe la raíz y `<slug>/` de cada tarjeta, borra las carpetas de tarjetas que ya no existen y actualiza `data/build-manifest.json`. La salida generada se versiona: haz commit de ella junto con `cards.json`.
+
+El repo es público: carga solo datos profesionales y con el consentimiento de la persona. Después de la baja, los datos siguen en el historial de git.
+
+## Editar textos y foto
+
+- **Textos de las páginas** (botones, pitch, módulos, mensaje de WhatsApp): edita `i18n/strings.json` (el nombre, el cargo y el WeChat salen de `data/cards.json`) y corre `node scripts/cards.mjs build`.
+- **Contacto de la raíz**: `contacto.vcf` de la raíz lo genera `build` desde la tarjeta de Cristóbal; no se edita a mano. Valida cualquier vCard con:
 
   ```sh
   node scripts/validate-vcard.mjs contacto.vcf
   ```
 
-- **Textos de las páginas** (cargo, botones, pitch, módulos, mensaje de WhatsApp, ID de WeChat): edita `i18n/strings.json` y regenera las cinco páginas:
-
-  ```sh
-  node scripts/build-pages.mjs
-  ```
-
-  Las páginas generadas se versionan: haz commit de ellas junto con el cambio.
-
-- **Foto del contacto**: la foto es `assets/vcard-photo.png`. Para reembeberla en `contacto.vcf` (es idempotente):
-
-  ```sh
-  node scripts/embed-vcard-photo.mjs
-  ```
-
-Publicar es hacer `git push origin main`: GitHub Pages sirve la raíz de `main`.
+- **Foto del contacto**: la foto del vCard es `assets/vcard-photo.jpg` (JPEG de 128 px, lección de BUG-0001). El logo original está en `assets/vcard-photo.png`.
 
 ## Pruebas
 
@@ -36,7 +52,7 @@ Publicar es hacer `git push origin main`: GitHub Pages sirve la raíz de `main`.
 node --test
 ```
 
-Cubre el vCard, el generador, el HTML (enlaces, colores, contraste, peso menor a 300 KB) y los estilos. El e2e móvil necesita un servidor local y Chromium:
+Cubre la base y la CLI, el vCard, el generador multi-tarjeta, la raíz de Cristóbal contra `test/fixtures/golden/`, el HTML (enlaces, colores, contraste, peso menor a 300 KB) y los estilos. El e2e móvil necesita un servidor local y Chromium:
 
 ```sh
 npx playwright install chromium
@@ -44,11 +60,11 @@ python3 -m http.server 8000 &
 BASE_URL=http://localhost:8000/ node test/e2e.mjs
 ```
 
-Contra el sitio publicado: `BASE_URL=https://cjofref.github.io/contacto/ node test/e2e.mjs`.
+Contra el sitio publicado: `BASE_URL=https://cjofref.github.io/contacto/ node test/e2e.mjs`. El e2e también recorre una tarjeta por slug (redirección por idioma, vCard y sin scroll horizontal a 390×844).
 
 ## Grabar el tag NFC
 
-Sigue [docs/nfc-grabado.md](docs/nfc-grabado.md): URL exacta, tipo de tag, pasos con NFC Tools y la regla de no bloquear el tag antes de probarlo en iPhone y Android.
+Sigue [docs/nfc-grabado.md](docs/nfc-grabado.md): URL de cada tarjeta (`url <slug>`), tipo de tag, pasos con NFC Tools y la regla de no bloquear el tag antes de probarlo en iPhone y Android.
 
 ## Más documentación
 

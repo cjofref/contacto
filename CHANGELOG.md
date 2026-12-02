@@ -8,6 +8,20 @@ El detalle de cada versión (qué, por qué, diagramas) está en `docs/changelog
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-02
+
+### Added
+- Cada persona del equipo puede tener su tarjeta NFC con su propia dirección web, en cinco idiomas y con su contacto descargable.
+- Las tarjetas se crean, editan, dan de baja y reactivan con un comando; los datos mal escritos se rechazan y nombran el campo.
+- Una tarjeta dada de baja deja de mostrar datos personales, pero su dirección sigue respondiendo y el tag no se rompe.
+- Los botones de LinkedIn y WeChat aparecen solo si la persona tiene esos datos.
+
+### Changed
+- La tarjeta de Cristóbal queda igual: mismo tag, misma dirección y mismo contacto.
+- La guía para grabar el tag explica qué dirección grabar en cada tarjeta.
+
+Detalle: [docs/changelog/v0.2.0.md](docs/changelog/v0.2.0.md)
+
 ## [0.1.0] - 2026-11-21
 
 ### Added
