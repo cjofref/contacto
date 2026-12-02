@@ -14,10 +14,10 @@ Node 22 o superior. Las dependencias solo sirven para el e2e (`npm install` inst
   node scripts/validate-vcard.mjs contacto.vcf
   ```
 
-- **Textos de las páginas** (cargo, botones, pitch, módulos, mensaje de WhatsApp, ID de WeChat): edita `i18n/strings.json` y regenera las cinco páginas:
+- **Textos de las páginas** (botones, pitch, módulos, mensaje de WhatsApp): edita `i18n/strings.json` (nombre, cargo y WeChat salen de `data/cards.json`) y regenera el sitio:
 
   ```sh
-  node scripts/build-pages.mjs
+  node scripts/cards.mjs build
   ```
 
   Las páginas generadas se versionan: haz commit de ellas junto con el cambio.

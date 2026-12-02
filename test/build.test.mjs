@@ -1,34 +1,39 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync, mkdtempSync, symlinkSync, rmSync, cpSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { execFileSync } from 'node:child_process';
-import { buildPages } from '../scripts/build-pages.mjs';
+import { buildPages, buildSite } from '../scripts/build-pages.mjs';
 
 const raiz = new URL('../', import.meta.url).pathname;
+const leerStrings = () => JSON.parse(readFileSync(join(raiz, 'i18n/strings.json'), 'utf8'));
+const CRISTOBAL = JSON.parse(readFileSync(join(raiz, 'data/cards.json'), 'utf8')).cards.find((c) => c.root);
+// Tarjeta sintética: nunca datos reales de terceros.
+const SINTETICA = {
+  slug: 'abcde12345', active: true, firstName: 'Ana', lastName: 'Prueba', role: { en: 'Engineer' },
+  phone: '+56900000002', email: 'ana@ejemplo.test',
+};
 
 test('el generador produce exactamente las 5 páginas por idioma', () => {
   const rutas = [...buildPages().keys()].sort();
   assert.deepEqual(rutas, ['es/index.html', 'fr/index.html', 'index.html', 'pt/index.html', 'zh/index.html']);
 });
 
-test('las páginas versionadas son idénticas a lo que genera build-pages.mjs', () => {
-  for (const [ruta, html] of buildPages()) {
+test('los archivos versionados son idénticos a lo que genera buildSite', () => {
+  for (const [ruta, contenido] of buildSite()) {
     const archivo = join(raiz, ruta);
-    assert.ok(existsSync(archivo), `falta ${ruta}: corré node scripts/build-pages.mjs`);
-    assert.equal(readFileSync(archivo, 'utf8'), html, `${ruta} está desincronizada: corré node scripts/build-pages.mjs`);
+    assert.ok(existsSync(archivo), `falta ${ruta}: corré node scripts/cards.mjs build`);
+    assert.equal(readFileSync(archivo, 'utf8'), contenido, `${ruta} está desincronizada: corré node scripts/cards.mjs build`);
   }
 });
 
 test('una clave que falta en strings.json hace fallar el generador', () => {
-  const strings = JSON.parse(readFileSync(join(raiz, 'i18n/strings.json'), 'utf8'));
+  const strings = leerStrings();
   delete strings.locales.fr.save;
   assert.throws(() => buildPages({ strings }), /\{\{save\}\}/);
 });
 
 test('los textos y campos de strings.json se escapan al entrar al HTML', () => {
-  const strings = JSON.parse(readFileSync(join(raiz, 'i18n/strings.json'), 'utf8'));
+  const strings = leerStrings();
   const fr = strings.locales.fr;
   fr.save = 'Guardar "ya" & <b>';
   fr.flag = '"&';
@@ -46,7 +51,7 @@ test('los textos y campos de strings.json se escapan al entrar al HTML', () => {
 });
 
 test('el hreflang de strings.json se escapa en los alternos y el selector', () => {
-  const strings = JSON.parse(readFileSync(join(raiz, 'i18n/strings.json'), 'utf8'));
+  const strings = leerStrings();
   const { fr } = strings.locales;
   delete strings.locales.fr;
   strings.locales['fr"&'] = fr;
@@ -55,28 +60,9 @@ test('el hreflang de strings.json se escapa en los alternos y el selector', () =
   assert.match(html, /hreflang="fr&quot;&amp;" lang=/);
 });
 
-test('el script se ejecuta igual si se invoca por una ruta con symlink', () => {
-  // Copia aislada del generador: así la prueba no reescribe las páginas del repo mientras
-  // otros archivos de test las leen en paralelo.
-  const dir = mkdtempSync(join(tmpdir(), 'build-pages-'));
-  try {
-    for (const f of ['scripts/build-pages.mjs', 'templates/page.html', 'i18n/strings.json']) {
-      cpSync(join(raiz, f), join(dir, 'repo', f));
-    }
-    const enlace = join(dir, 'build-pages.mjs');
-    symlinkSync(join(dir, 'repo/scripts/build-pages.mjs'), enlace);
-    const salida = execFileSync(process.execPath, [enlace], { encoding: 'utf8' });
-    assert.match(salida, /escrito index\.html/);
-    assert.ok(existsSync(join(dir, 'repo/zh/index.html')), 'no escribió zh/index.html');
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-test('wechatWide llena el botón ancho y wechatCircle el círculo, nunca ambos; {id} sale de wechatId', () => {
-  const strings = JSON.parse(readFileSync(join(raiz, 'i18n/strings.json'), 'utf8'));
-  strings.wechatId = 'abc"<9';
-  const paginas = buildPages({ strings });
+test('wechatWide llena el botón ancho y wechatCircle el círculo, nunca ambos; {id} sale del WeChat de la tarjeta', () => {
+  const strings = leerStrings();
+  const paginas = buildPages({ strings, card: { ...CRISTOBAL, wechat: 'abc"<9' } });
   for (const [ruta, html] of paginas) {
     const ancho = ruta === 'zh/index.html';
     assert.equal(html.includes('btn-wechat'), ancho, `${ruta}: botón ancho`);
@@ -89,11 +75,56 @@ test('wechatWide llena el botón ancho y wechatCircle el círculo, nunca ambos; 
   assert.match(paginas.get('zh/index.html'), /data-copied="已复制微信号：abc&quot;&lt;9"/);
 });
 
-test('sin wechatId o sin la etiqueta del idioma el generador falla', () => {
-  const strings = JSON.parse(readFileSync(join(raiz, 'i18n/strings.json'), 'utf8'));
-  const sin = structuredClone(strings);
-  delete sin.wechatId;
-  assert.throws(() => buildPages({ strings: sin }), /wechatId/);
+test('sin WeChat en la tarjeta no hay botón ancho, círculo ni data-id; con WeChat falta la etiqueta → falla', () => {
+  for (const [ruta, html] of buildPages({ card: SINTETICA })) {
+    const sinScripts = html.replace(/<script>[\s\S]*?<\/script>/g, '');
+    assert.doesNotMatch(sinScripts, /weixin:|btn-wechat|data-id=|data-wechat/, `${ruta}: quedó WeChat`);
+    assert.match(html, /<p class="wechat-status" id="wechat-status" role="status"><\/p>/, `${ruta}: aviso`);
+  }
+  const strings = leerStrings();
   delete strings.locales['pt-BR'].wechatOpen;
+  assert.doesNotThrow(() => buildPages({ strings, card: SINTETICA }), 'sin WeChat no se exigen sus textos');
   assert.throws(() => buildPages({ strings }), /\{\{wechatOpen\}\}/);
+});
+
+test('sin LinkedIn en la tarjeta no hay círculo de LinkedIn', () => {
+  for (const [ruta, html] of buildPages({ card: SINTETICA })) {
+    assert.doesNotMatch(html, /linkedin/i, `${ruta}: quedó LinkedIn`);
+    assert.match(html, /href="tel:\+56900000002"/);
+    assert.match(html, /href="mailto:ana@ejemplo\.test"/);
+  }
+});
+
+test('las claves {…} se sustituyen antes de escapar y una clave desconocida hace fallar', () => {
+  const card = { ...SINTETICA, firstName: 'A<b>', lastName: '"{role}" & c' };
+  const html = buildPages({ card }).get('index.html');
+  assert.match(html, /<title>A&lt;b&gt; &quot;\{role\}&quot; &amp; c · MonitorOne<\/title>/, 'el {role} del nombre no se expande');
+  assert.match(html, /<h1 class="hl" id="nombre">A&lt;b&gt; &quot;\{role\}&quot; &amp; c<\/h1>/);
+  assert.doesNotMatch(html, /<b>/);
+  const strings = leerStrings();
+  strings.locales.fr.title = '{apodo} · MonitorOne';
+  assert.throws(() => buildPages({ strings }), /\{apodo\}/);
+});
+
+test('el cargo cae al inglés y firstNameAscii y roleInline caen a firstName y role', () => {
+  const paginas = buildPages({ card: SINTETICA });
+  for (const html of paginas.values()) assert.match(html, /<p class="role">Engineer<\/p>/);
+  assert.match(paginas.get('fr/index.html'), /Carte de contact de Ana Prueba, Engineer de MonitorOne/);
+  assert.match(paginas.get('index.html'), /text=Hi%20Ana%2C/);
+});
+
+test('las páginas por slug llevan noindex, hreflang y og:url del slug y la redirección por idioma', () => {
+  const sitio = buildSite({ cards: [CRISTOBAL, SINTETICA, { ...SINTETICA, slug: 'zzzzz00000', active: false }] });
+  const { site } = leerStrings();
+  const html = sitio.get('abcde12345/index.html');
+  assert.match(html, /<meta name="robots" content="noindex">/);
+  assert.match(html, /location\.replace/);
+  assert.match(html, new RegExp(`<link rel="alternate" hreflang="es" href="${site}abcde12345/es/">`));
+  assert.match(sitio.get('abcde12345/es/index.html'), new RegExp(`<meta property="og:url" content="${site}abcde12345/es/">`));
+  assert.match(sitio.get('abcde12345/es/index.html'), /href="\.\.\/\.\.\/css\/styles\.css"/);
+  assert.match(sitio.get('abcde12345/es/index.html'), /href="\.\.\/contacto\.vcf" download/);
+  assert.ok(sitio.has('abcde12345/contacto.vcf'));
+  assert.doesNotMatch(sitio.get('index.html'), /noindex/);
+  assert.deepEqual([...sitio.keys()].filter((k) => k.startsWith('zzzzz00000/')), ['zzzzz00000/index.html']);
+  assert.match(sitio.get('zzzzz00000/index.html'), /noindex/);
 });

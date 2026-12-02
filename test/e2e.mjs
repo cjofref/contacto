@@ -14,7 +14,9 @@ if (process.env.NODE_TEST_CONTEXT) {
 const BASE_URL = new URL(process.env.BASE_URL || 'http://localhost:8000/');
 const ARTIFACTS = new URL('./artifacts/', import.meta.url).pathname;
 const VCF_LOCAL = readFileSync(new URL('../contacto.vcf', import.meta.url));
-const { wechatId, locales } = JSON.parse(readFileSync(new URL('../i18n/strings.json', import.meta.url), 'utf8'));
+const { locales } = JSON.parse(readFileSync(new URL('../i18n/strings.json', import.meta.url), 'utf8'));
+// El WeChat es dato de la tarjeta: el de la raíz sale de la tarjeta root de data/cards.json.
+const wechatId = JSON.parse(readFileSync(new URL('../data/cards.json', import.meta.url), 'utf8')).cards.find((c) => c.root).wechat;
 const PAGINAS = Object.values(locales);
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 const urlDe = (dir) => new URL(dir, BASE_URL).href;

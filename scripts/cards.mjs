@@ -8,13 +8,18 @@
 //   enable <slug>            la reactiva
 //   url <slug>               imprime la URL a grabar en el tag
 //   validate                 valida la base sin modificarla
+//   build                    genera el sitio (raíz y <slug>/), limpia carpetas obsoletas y escribe
+//                            data/build-manifest.json
 // Campos: --first-name --last-name --first-name-ascii --phone --email --linkedin --wechat
 //         --role-<idioma> --role-inline-<idioma>   (idiomas: en es pt fr zh)
-import { readFileSync, realpathSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import {
+  readFileSync, writeFileSync, mkdirSync, realpathSync, lstatSync, readdirSync, rmSync, existsSync,
+} from 'node:fs';
+import { dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { IDIOMAS, loadDb, saveDb, validateDb, newSlug } from './cards-db.mjs';
+import { buildSite } from './build-pages.mjs';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -105,6 +110,95 @@ export function urlDe(card) {
   return card.root ? site : `${site}${card.slug}/`;
 }
 
+const SLUG = /^[a-z0-9]{10}$/;
+const MANIFIESTO = 'data/build-manifest.json';
+
+// Carpeta <slug>/ que build puede tocar: nombre con formato de slug, directorio real (no symlink)
+// y ruta resuelta dentro del repo. Si no cumple devuelve el motivo; si cumple, null.
+function motivoParaNoTocar(raiz, nombre) {
+  if (typeof nombre !== 'string' || !SLUG.test(nombre)) return 'no es un slug';
+  const ruta = join(raiz, nombre);
+  let info;
+  try {
+    info = lstatSync(ruta);
+  } catch (error) {
+    if (error.code === 'ENOENT') return 'no existe';
+    throw error;
+  }
+  if (info.isSymbolicLink()) return 'es un symlink';
+  if (!info.isDirectory()) return 'no es una carpeta';
+  if (!realpathSync(ruta).startsWith(realpathSync(raiz) + sep)) return 'queda fuera del repo';
+  return null;
+}
+
+function leerManifiesto(raiz) {
+  const ruta = join(raiz, MANIFIESTO);
+  if (!existsSync(ruta)) return [];
+  let manifiesto;
+  try {
+    manifiesto = JSON.parse(readFileSync(ruta, 'utf8'));
+  } catch (error) {
+    throw new ErrorUso(`manifiesto: JSON inválido en ${ruta} (${error.message})`);
+  }
+  if (!Array.isArray(manifiesto?.slugs)) throw new ErrorUso('manifiesto: slugs debe ser una lista');
+  return manifiesto.slugs;
+}
+
+// Escribe el sitio y limpia: borra las carpetas del manifiesto previo que ya no tienen tarjeta y,
+// dentro de cada <slug>/, lo que el generador ya no produce (una baja conserva solo index.html).
+function build(raiz, db) {
+  const errores = validateDb(db);
+  if (errores.length) throw new ErrorUso(errores.join('\n'));
+  const sitio = buildSite({ cards: db.cards });
+  const slugs = db.cards.map((c) => c.slug).sort();
+  const previos = leerManifiesto(raiz);
+
+  for (const nombre of previos) {
+    if (slugs.includes(nombre)) continue;
+    const motivo = motivoParaNoTocar(raiz, nombre);
+    if (motivo === 'no existe') continue;
+    if (motivo) {
+      console.log(`ignorada ${nombre} del manifiesto: ${motivo}`);
+      continue;
+    }
+    rmSync(join(raiz, nombre), { recursive: true });
+    console.log(`borrada ${nombre}/`);
+  }
+
+  for (const slug of slugs) {
+    const motivo = motivoParaNoTocar(raiz, slug);
+    if (motivo === 'no existe') continue;
+    if (motivo) throw new ErrorUso(`${slug}: no se puede generar la carpeta (${motivo})`);
+    podar(join(raiz, slug), slug, sitio);
+  }
+
+  for (const [ruta, contenido] of sitio) {
+    const destino = join(raiz, ruta);
+    mkdirSync(dirname(destino), { recursive: true });
+    writeFileSync(destino, contenido);
+  }
+  writeFileSync(join(raiz, MANIFIESTO), `${JSON.stringify({ version: 1, slugs }, null, 2)}\n`);
+  console.log(`escritos ${sitio.size} archivos; manifiesto con ${slugs.length} tarjetas`);
+}
+
+// Borra dentro de <slug>/ todo lo que no esté en el sitio generado ni sea carpeta de algo generado.
+// rmSync sobre un symlink borra el enlace, nunca su destino.
+function podar(dir, relativo, sitio) {
+  for (const nombre of readdirSync(dir)) {
+    const rel = `${relativo}/${nombre}`;
+    const ruta = join(dir, nombre);
+    if (sitio.has(rel)) continue;
+    const info = lstatSync(ruta);
+    const contieneGenerado = [...sitio.keys()].some((k) => k.startsWith(`${rel}/`));
+    if (info.isDirectory() && contieneGenerado) {
+      podar(ruta, rel, sitio);
+      continue;
+    }
+    rmSync(ruta, { recursive: true, force: true });
+    console.log(`borrado ${rel}`);
+  }
+}
+
 function main(argv) {
   const { values, positionals } = parseArgs({ args: argv, options: OPCIONES, allowPositionals: true });
   const [comando, slug, ...sobran] = positionals;
@@ -116,7 +210,7 @@ function main(argv) {
   if (campos.length && !['add', 'edit'].includes(comando)) {
     throw new ErrorUso(`${comando} no recibe campos: ${campos.map((k) => `--${k}`).join(' ')}`);
   }
-  if (slug && ['list', 'validate'].includes(comando)) throw new ErrorUso(`argumentos de más: ${slug}`);
+  if (slug && ['list', 'validate', 'build'].includes(comando)) throw new ErrorUso(`argumentos de más: ${slug}`);
 
   switch (comando) {
     case 'list': {
@@ -161,8 +255,12 @@ function main(argv) {
       console.log('base válida');
       return;
     }
+    case 'build': {
+      build(RAIZ, cargar(ruta));
+      return;
+    }
     default:
-      throw new ErrorUso(`comando desconocido: ${comando ?? '(ninguno)'}. Comandos: list add edit disable enable url validate`);
+      throw new ErrorUso(`comando desconocido: ${comando ?? '(ninguno)'}. Comandos: list add edit disable enable url validate build`);
   }
 }
 

@@ -4,10 +4,17 @@ import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 const raiz = new URL('../', import.meta.url).pathname;
-const { site, wechatId, locales } = JSON.parse(readFileSync(join(raiz, 'i18n/strings.json'), 'utf8'));
+const { site, locales } = JSON.parse(readFileSync(join(raiz, 'i18n/strings.json'), 'utf8'));
+// La raíz sale de la tarjeta root de data/cards.json; sus textos traen claves {…} que se sustituyen aquí.
+const CARD = JSON.parse(readFileSync(join(raiz, 'data/cards.json'), 'utf8')).cards.find((c) => c.root);
+const wechatId = CARD.wechat;
+const conClaves = (texto) => texto
+  .replaceAll('{firstNameAscii}', CARD.firstNameAscii ?? CARD.firstName)
+  .replaceAll('{firstName}', CARD.firstName);
 const PAGINAS = Object.entries(locales).map(([hreflang, l]) => ({
   hreflang,
   ...l,
+  wa: conClaves(l.wa),
   ruta: `${l.dir}index.html`,
   html: readFileSync(join(raiz, l.dir, 'index.html'), 'utf8'),
 }));

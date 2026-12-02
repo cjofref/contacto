@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, cpSync, mkdirSync, symlinkSync, existsSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -204,4 +204,121 @@ test('comando desconocido u opción desconocida salen con 1', () => {
   const ruta = baseTemporal();
   assert.equal(cli(ruta, 'borrar', RAIZ_SLUG).status, 1);
   assert.equal(cli(ruta, 'add', '--apodo', 'x').status, 1);
+});
+
+// Repo temporal con lo que build necesita: así build escribe y borra ahí, nunca en el repo real.
+const ARCHIVOS_BUILD = [
+  'scripts/cards.mjs', 'scripts/cards-db.mjs', 'scripts/build-pages.mjs', 'scripts/vcard.mjs',
+  'templates/page.html', 'templates/inactive.html', 'i18n/strings.json', 'assets/vcard-photo.jpg',
+];
+const OTRA = 'otra000001';
+function repoTemporal() {
+  const dir = mkdtempSync(join(tmpdir(), 'cards-build-'));
+  const repo = join(dir, 'repo');
+  for (const f of ARCHIVOS_BUILD) cpSync(join(raiz, f), join(repo, f));
+  const db = {
+    version: 1,
+    cards: [
+      { slug: RAIZ_SLUG, active: true, root: true, firstName: 'Raíz', lastName: 'Prueba', role: { en: 'Manager' }, phone: '+56900000001', email: 'raiz@ejemplo.test' },
+      { slug: OTRA, active: true, firstName: 'Otra', lastName: 'Persona', role: { en: 'Engineer' }, phone: '+56900000003', email: 'otra@ejemplo.test' },
+    ],
+  };
+  mkdirSync(join(repo, 'data'));
+  writeFileSync(join(repo, 'data/cards.json'), `${JSON.stringify(db, null, 2)}\n`);
+  return { dir, repo };
+}
+const build = (repo, ...args) =>
+  spawnSync(process.execPath, [join(repo, 'scripts/cards.mjs'), 'build', ...args], { cwd: repo, encoding: 'utf8' });
+const manifiesto = (repo) => JSON.parse(readFileSync(join(repo, 'data/build-manifest.json'), 'utf8'));
+
+test('build genera la raíz, cada <slug>/ y el manifiesto', () => {
+  const { dir, repo } = repoTemporal();
+  try {
+    const r = build(repo);
+    assert.equal(r.status, 0, r.stderr);
+    for (const ruta of ['index.html', 'es/index.html', 'zh/index.html', 'contacto.vcf']) {
+      assert.ok(existsSync(join(repo, ruta)), `falta ${ruta}`);
+      for (const slug of [RAIZ_SLUG, OTRA]) assert.ok(existsSync(join(repo, slug, ruta)), `falta ${slug}/${ruta}`);
+    }
+    assert.deepEqual(manifiesto(repo).slugs, [OTRA, RAIZ_SLUG].sort());
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('build borra la carpeta de un slug del manifiesto que ya no está en la base', () => {
+  const { dir, repo } = repoTemporal();
+  try {
+    assert.equal(build(repo).status, 0);
+    const obsoleta = 'viej000001';
+    mkdirSync(join(repo, obsoleta, 'es'), { recursive: true });
+    writeFileSync(join(repo, obsoleta, 'index.html'), 'x');
+    writeFileSync(join(repo, 'data/build-manifest.json'), JSON.stringify({ version: 1, slugs: [RAIZ_SLUG, OTRA, obsoleta] }));
+    const r = build(repo);
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(!existsSync(join(repo, obsoleta)), 'la carpeta obsoleta sigue');
+    assert.ok(existsSync(join(repo, OTRA, 'index.html')), 'borró una carpeta vigente');
+    assert.ok(!manifiesto(repo).slugs.includes(obsoleta));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('build ignora nombres que no son slug y symlinks que apuntan fuera del repo', () => {
+  const { dir, repo } = repoTemporal();
+  try {
+    const fuera = join(dir, 'fuera');
+    mkdirSync(fuera);
+    writeFileSync(join(fuera, 'dato.txt'), 'no borrar');
+    const enlace = 'link000001';
+    symlinkSync(fuera, join(repo, enlace));
+    mkdirSync(join(repo, 'NoEsSlug'));
+    writeFileSync(join(repo, 'NoEsSlug', 'a.txt'), 'x');
+    mkdirSync(join(repo, 'data'), { recursive: true });
+    writeFileSync(join(repo, 'data/build-manifest.json'), JSON.stringify({ version: 1, slugs: ['../fuera', 'NoEsSlug', enlace] }));
+    const r = build(repo);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /ignorada \.\.\/fuera del manifiesto: no es un slug/);
+    assert.match(r.stdout, /ignorada link000001 del manifiesto: es un symlink/);
+    assert.equal(readFileSync(join(fuera, 'dato.txt'), 'utf8'), 'no borrar');
+    assert.ok(existsSync(join(repo, enlace)), 'borró el symlink');
+    assert.ok(existsSync(join(repo, 'NoEsSlug', 'a.txt')), 'borró una carpeta que no es slug');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('una tarjeta dada de baja queda solo con su index.html neutro en disco', () => {
+  const { dir, repo } = repoTemporal();
+  try {
+    assert.equal(build(repo).status, 0);
+    assert.ok(existsSync(join(repo, OTRA, 'contacto.vcf')));
+    const db = join(repo, 'data/cards.json');
+    assert.equal(cli(db, 'disable', OTRA).status, 0);
+    const r = build(repo);
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(readdirSync(join(repo, OTRA)), ['index.html']);
+    const html = readFileSync(join(repo, OTRA, 'index.html'), 'utf8');
+    assert.match(html, /<meta name="robots" content="noindex">/);
+    assert.doesNotMatch(html, /Otra|Persona|56900000003|otra@ejemplo/);
+    assert.deepEqual(manifiesto(repo).slugs, [OTRA, RAIZ_SLUG].sort(), 'la baja conserva su carpeta en el manifiesto');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('build se ejecuta igual si se invoca por una ruta con symlink y rechaza argumentos', () => {
+  const { dir, repo } = repoTemporal();
+  try {
+    const enlace = join(dir, 'cards.mjs');
+    symlinkSync(join(repo, 'scripts/cards.mjs'), enlace);
+    const r = spawnSync(process.execPath, [enlace, 'build'], { cwd: dir, encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(existsSync(join(repo, 'zh/index.html')), 'no escribió zh/index.html');
+    const mal = build(repo, RAIZ_SLUG);
+    assert.equal(mal.status, 1);
+    assert.match(mal.stderr, /argumentos de más/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

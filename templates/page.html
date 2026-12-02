@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{title}}</title>
+{{robots}}  <title>{{title}}</title>
 {{rootScript}}  <meta name="description" content="{{description}}">
   <meta name="theme-color" content="#01253F">
   <meta name="color-scheme" content="dark">
@@ -38,25 +38,24 @@
     <main>
       <section class="hero" aria-labelledby="nombre">
         <p class="kicker" lang="en"><span class="chev" aria-hidden="true">&raquo;</span>Turn data into direction</p>
-        <h1 class="hl" id="nombre">Cristóbal Jofré</h1>
+        <h1 class="hl" id="nombre">{{name}}</h1>
         <p class="role">{{role}}</p>
       </section>
 
       <section class="person" aria-label="{{contactLabel}}">
-        <a class="btn btn-primary" href="{{base}}contacto.vcf" download>
+        <a class="btn btn-primary" href="{{vcfHref}}" download>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14"/></svg>
           <span>{{save}}</span>
         </a>
-{{wechatWide}}        <a class="btn btn-wa" href="https://wa.me/56931929011?text={{waText}}" target="_blank" rel="noopener">
+{{wechatWide}}        <a class="btn btn-wa" href="{{waHref}}" target="_blank" rel="noopener">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21l1.6-4.6A8.5 8.5 0 1112 20.5a8.4 8.4 0 01-4-1z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-.8.8a4 4 0 01-1.5-1.5l.8-.8-1-2z" fill="currentColor" stroke="none"/></svg>
           WhatsApp
         </a>
         <ul class="circles">
-          <li><a class="circle" href="tel:+56931929011" aria-label="{{call}}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z"/></svg></a></li>
-          <li><a class="circle" href="mailto:cjofre@monitorone.com" aria-label="{{mail}}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></a></li>
-          <li><a class="circle" href="https://www.linkedin.com/in/cristobaljofre" target="_blank" rel="noopener" aria-label="LinkedIn"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.5 8.6A1.9 1.9 0 106.5 4.8a1.9 1.9 0 000 3.8zM4.9 10h3.2v9.1H4.9zM10 10h3v1.3c.5-.9 1.6-1.6 3.1-1.6 3 0 3.6 2 3.6 4.5v4.9h-3.2v-4.4c0-1.1 0-2.4-1.5-2.4s-1.7 1.1-1.7 2.3v4.5H10z"/></svg></a></li>
-{{wechatCircle}}        </ul>
-        <p class="wechat-status" id="wechat-status" role="status" data-id="{{wechatId}}" data-copied="{{wechatCopied}}" data-manual="{{wechatManual}}" data-open="{{wechatOpen}}" data-close="{{wechatClose}}"></p>
+          <li><a class="circle" href="{{telHref}}" aria-label="{{call}}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z"/></svg></a></li>
+          <li><a class="circle" href="{{mailHref}}" aria-label="{{mail}}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></a></li>
+{{linkedinCircle}}{{wechatCircle}}        </ul>
+        <p class="wechat-status" id="wechat-status" role="status"{{wechatData}}></p>
       </section>
 
       <section class="about" aria-labelledby="producto">
