@@ -15,7 +15,7 @@ export const CAMPOS = ['slug', 'active', 'root', 'firstName', 'lastName', 'first
 const SLUG = /^[a-z0-9]{10}$/;
 const E164 = /^\+[1-9][0-9]{7,14}$/;
 const EMAIL = /^[^\s@"<>&;,?%#]+@[^\s@"<>&;,?%#]+\.[^\s@"<>&;,?%#]+$/;
-const LINKEDIN = /^[A-Za-z0-9-]{3,100}$/;
+const LINKEDIN = /^(?:[A-Za-z0-9-]|%[0-9A-Fa-f]{2}){3,100}$/;
 const WECHAT = /^[A-Za-z][-_A-Za-z0-9]{5,19}$/;
 // C0, DEL, C1 y los separadores de línea/párrafo Unicode: rompen el vCard y el HTML.
 const CONTROL = /[\x00-\x1F\x7F-\x9F\u2028\u2029]/;
@@ -81,7 +81,7 @@ function validarTarjeta(card, prefijo, errores) {
   const formatos = [
     ['phone', true, E164, 'debe estar en formato E.164 (+ y solo dígitos)'],
     ['email', true, EMAIL, 'correo inválido'],
-    ['linkedin', false, LINKEDIN, 'handle inválido ([A-Za-z0-9-], 3 a 100)'],
+    ['linkedin', false, LINKEDIN, 'handle inválido (letras, números, guion o %XX; 3 a 100)'],
     ['wechat', false, WECHAT, 'ID de WeChat inválido (letra inicial, 6 a 20 de [-_A-Za-z0-9])'],
   ];
   for (const [campo, obligatorio, regex, mensaje] of formatos) {

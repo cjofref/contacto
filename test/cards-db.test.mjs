@@ -57,6 +57,10 @@ test('teléfono sin + falla nombrando phone', () => fallaEn(base(tarjeta({ phone
 test('email sin @ falla nombrando email', () => fallaEn(base(tarjeta({ email: 'ana.ejemplo.test' })), 'email'));
 test('WeChat inválido falla nombrando wechat', () => fallaEn(base(tarjeta({ wechat: '1abc' })), 'wechat'));
 test('LinkedIn inválido falla nombrando linkedin', () => fallaEn(base(tarjeta({ linkedin: 'a b' })), 'linkedin'));
+test('LinkedIn con acento codificado (%C3%B3) es válido; un % suelto no', () => {
+  assert.deepEqual(validateDb(base(tarjeta({ linkedin: 'ana-ossand%C3%B3n-8300a615' }))), []);
+  fallaEn(base(tarjeta({ linkedin: 'ana-%zz-1' })), 'linkedin');
+});
 test('rol sin en falla nombrando role.en', () => fallaEn(base(tarjeta({ role: { es: 'Ingeniera' } })), 'role.en'));
 test('rol en idioma no admitido falla', () => fallaEn(base(tarjeta({ role: { en: 'X', de: 'Y' } })), 'role.de'));
 test('roleInline en idioma no admitido falla', () => fallaEn(base(tarjeta({ roleInline: { it: 'x' } })), 'roleInline.it'));
