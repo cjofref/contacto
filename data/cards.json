@@ -45,11 +45,11 @@
       "firstName": "Patricio",
       "lastName": "Ossandon",
       "role": {
-        "en": "Administration and Finance Manager",
-        "es": "Gerente Administración y Finanzas",
-        "pt": "Gerente de Administração e Finanças",
-        "fr": "Directeur administratif et financier",
-        "zh": "行政与财务经理"
+        "en": "Board Member",
+        "es": "Director",
+        "pt": "Diretor",
+        "fr": "Administrateur",
+        "zh": "董事"
       },
       "phone": "+56978776733",
       "email": "patricio.ossandon@tecnoandina.cl",
