@@ -1,0 +1,302 @@
+/* Landing NFC Politropia: tema claro del sitio politropia.com (fondo blanco, tinta #1a1a2e,
+   degradé azul #2563EB → navy #1B2A4A, Fustat en titulares, Inter en texto, mono en rótulos). */
+:root {
+  --po-ink: #1a1a2e;
+  --po-blue: #2563eb;
+  --po-navy: #1b2a4a;
+  --po-sky: #60b1ff;
+  --po-white: #fff;
+  --po-gray-50: #fafafa;
+  --po-gray-200: #e4e4e7;
+  --po-gray-400: #a1a1aa;
+  --po-gray-600: #52525b;
+  --po-grad: linear-gradient(90deg, var(--po-blue) 0, var(--po-navy) 100%);
+  --po-font-head: 'Fustat', 'Inter', system-ui, -apple-system, sans-serif;
+  --po-font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --po-font-mono: 'JetBrains Mono', 'SF Mono', Menlo, monospace;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  display: flex;
+  justify-content: center;
+  background: #eef0f4;
+  color: var(--po-ink);
+  font-family: var(--po-font-body);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+a { color: inherit; }
+h1, h2, h3 { font-family: var(--po-font-head); margin: 0; letter-spacing: -0.02em; }
+
+.card-page {
+  position: relative;
+  width: 100%;
+  max-width: 440px;
+  min-height: 100vh;
+  background: var(--po-white);
+  overflow: hidden;
+  box-shadow: 0 0 0 1px rgba(26, 26, 46, 0.05), 0 20px 80px rgba(27, 42, 74, 0.12);
+}
+
+.gutter {
+  position: relative;
+  z-index: 2;
+  padding-left: max(22px, env(safe-area-inset-left, 0px));
+  padding-right: max(22px, env(safe-area-inset-right, 0px));
+}
+
+/* Orbe de vidrio (como .glass-orb del sitio) y rejilla tenue de puntos arriba. */
+.orb {
+  position: absolute;
+  z-index: 0;
+  top: -96px;
+  right: -84px;
+  width: 210px;
+  height: 210px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, #7fb8ff 0, #3b82f6 26%, #2563eb 52%, #1b2a4a 100%);
+  box-shadow: inset 0 -30px 60px -20px rgba(27, 42, 74, 0.55), inset 0 24px 50px -10px rgba(255, 255, 255, 0.55), 0 30px 80px -30px rgba(37, 99, 235, 0.45);
+}
+.orb::before {
+  content: "";
+  position: absolute;
+  top: 8%;
+  left: 12%;
+  width: 46%;
+  height: 38%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0) 70%);
+  filter: blur(2px);
+}
+.dots {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 460px;
+  z-index: 0;
+  background-image: radial-gradient(rgba(37, 99, 235, 0.16) 1.2px, transparent 1.4px);
+  background-size: 18px 18px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 10%, transparent 90%);
+  mask-image: linear-gradient(to bottom, #000 10%, transparent 90%);
+}
+
+/* Barra superior: selector de idioma (details/summary, sin JavaScript). */
+.langbar { position: relative; z-index: 5; display: flex; justify-content: flex-end; padding-top: max(14px, env(safe-area-inset-top, 0px)); }
+.lang { position: relative; }
+.lang summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 0 12px 0 14px;
+  list-style: none;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  box-shadow: 0 4px 16px rgba(27, 42, 74, 0.18);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: var(--po-ink);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.lang summary::-webkit-details-marker { display: none; }
+.lang .fl { font-size: 22px; line-height: 1; font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; }
+.lang .car { width: 16px; height: 16px; transition: transform 0.15s; }
+.lang[open] .car { transform: rotate(180deg); }
+.lang .menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  min-width: 170px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  background: var(--po-white);
+  border: 1px solid var(--po-gray-200);
+  border-radius: 16px;
+  box-shadow: 0 16px 40px rgba(27, 42, 74, 0.18);
+}
+.lang .menu a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 12px;
+  border-radius: 12px;
+  text-decoration: none;
+  color: var(--po-ink);
+  font-weight: 600;
+  font-size: 14px;
+}
+.lang .menu a[aria-current="true"] { background: rgba(37, 99, 235, 0.08); color: var(--po-blue); }
+.lang summary:focus-visible, .btn:focus-visible, .circle:focus-visible, footer a:focus-visible { outline: 3px solid var(--po-blue); outline-offset: 3px; }
+.lang .menu a:focus-visible { outline: 3px solid var(--po-blue); outline-offset: -3px; }
+
+.top { padding-top: 18px; }
+.top img { display: block; width: min(52%, 200px); height: auto; }
+
+/* Hero con la persona. */
+.hero { padding-top: 64px; }
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 18px;
+  font-family: var(--po-font-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--po-gray-600);
+}
+.eyebrow::before { content: ""; width: 32px; height: 1px; background: var(--po-grad); }
+.hl {
+  font-size: clamp(2.5rem, 12vw, 3.25rem);
+  font-weight: 700;
+  line-height: 1.02;
+}
+.hl .grad, .grad {
+  background: var(--po-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+.role { margin: 14px 0 0; font-size: 1.05rem; font-weight: 500; color: var(--po-gray-600); }
+.role strong { color: var(--po-ink); font-weight: 600; }
+
+/* Acciones de contacto. */
+.person { display: grid; gap: 12px; padding-top: 32px; }
+.btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 54px;
+  padding: 0 22px;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 1rem;
+  text-decoration: none;
+  transition: transform 0.2s cubic-bezier(0.23, 1, 0.32, 1), box-shadow 0.2s;
+}
+.btn svg { width: 20px; height: 20px; flex: none; }
+.btn:active { transform: scale(0.98); }
+.btn-primary { background: var(--po-grad); color: var(--po-white); box-shadow: 0 12px 30px -10px rgba(37, 99, 235, 0.65); }
+.btn-ghost { background: var(--po-white); color: var(--po-ink); border: 1px solid var(--po-gray-200); }
+.circles { display: flex; justify-content: center; gap: 14px; margin: 8px 0 0; padding: 0; list-style: none; }
+.circle {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: 1px solid var(--po-gray-200);
+  background: var(--po-gray-50);
+  color: var(--po-navy);
+  transition: border-color 0.2s, color 0.2s;
+}
+.circle svg { width: 22px; height: 22px; }
+
+/* Métricas del hero del sitio. */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 40px 0 0;
+  padding: 20px 0;
+  border-top: 1px solid var(--po-gray-200);
+  border-bottom: 1px solid var(--po-gray-200);
+  list-style: none;
+  text-align: center;
+}
+.stats li + li { border-left: 1px solid var(--po-gray-200); }
+.stats b { display: block; font-family: var(--po-font-head); font-size: 1.7rem; font-weight: 700; line-height: 1.1; }
+.stats span { font-size: 0.74rem; color: var(--po-gray-600); }
+
+/* Qué hace Politropia. */
+.about { padding-top: 48px; }
+.about h2 { font-size: 1.85rem; font-weight: 700; line-height: 1.1; }
+.pitch { margin: 14px 0 0; color: var(--po-gray-600); font-size: 0.98rem; }
+.modules { display: grid; gap: 10px; margin: 24px 0 0; padding: 0; list-style: none; }
+.modules li {
+  position: relative;
+  padding: 16px 18px;
+  border-radius: 20px;
+  border: 1px solid var(--po-gray-200);
+  background: var(--po-gray-50);
+}
+.modules .num { font-family: var(--po-font-mono); font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--po-gray-400); }
+.modules h3 { margin-top: 4px; font-size: 1.15rem; font-weight: 700; }
+.modules p { margin: 4px 0 0; font-size: 0.88rem; color: var(--po-gray-600); }
+.modules li::after {
+  content: "";
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--po-grad);
+}
+
+/* Bloque oscuro de cierre (como «La promesa»). */
+.cta {
+  margin: 40px calc(-1 * max(22px, env(safe-area-inset-right, 0px))) 0 calc(-1 * max(22px, env(safe-area-inset-left, 0px)));
+  padding: 40px max(22px, env(safe-area-inset-right, 0px)) 36px max(22px, env(safe-area-inset-left, 0px));
+  background: var(--po-ink);
+  color: var(--po-white);
+  position: relative;
+  overflow: hidden;
+}
+.cta::before {
+  content: "";
+  position: absolute;
+  left: -90px;
+  bottom: -120px;
+  width: 260px;
+  height: 260px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 50%, rgba(37, 99, 235, 0.55), rgba(37, 99, 235, 0) 65%);
+}
+.cta > * { position: relative; }
+.cta .eyebrow { color: rgba(255, 255, 255, 0.5); }
+.cta h2 { font-size: 1.6rem; font-weight: 700; line-height: 1.12; }
+.cta h2 .grad { background: linear-gradient(90deg, #60b1ff 0, #2563eb 100%); -webkit-background-clip: text; background-clip: text; }
+.cta p { margin: 12px 0 22px; color: rgba(255, 255, 255, 0.7); font-size: 0.95rem; }
+.cta .btn { background: var(--po-white); color: var(--po-ink); }
+
+footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 36px 0 max(32px, env(safe-area-inset-bottom, 0px));
+  text-align: center;
+}
+footer img { width: 44px; height: auto; }
+footer .t { margin: 4px 0 0; font-family: var(--po-font-head); font-weight: 600; font-size: 1rem; }
+footer p { margin: 0; font-size: 0.8rem; color: var(--po-gray-600); }
+footer a { text-decoration: none; color: var(--po-blue); font-weight: 600; }
+
+/* Aviso de WeChat (solo si la tarjeta tiene WeChat). */
+.wechat-status { margin: 0; font-size: 14px; line-height: 1.4; text-align: center; color: var(--po-gray-600); }
+.wechat-status:not(:empty) { margin-top: 4px; }
+.wechat-open { margin-inline-start: 10px; color: var(--po-blue); font-weight: 600; display: inline-flex; align-items: center; min-height: 48px; margin-block: -14px; vertical-align: middle; }
+.wechat-close { margin-inline-start: 6px; min-width: 48px; min-height: 48px; margin-block: -14px; border: 0; background: none; color: var(--po-ink); font: inherit; font-size: 20px; cursor: pointer; vertical-align: middle; }
+
+@media (hover: hover) {
+  .btn-primary:hover { box-shadow: 0 16px 36px -10px rgba(37, 99, 235, 0.8); }
+  .btn-ghost:hover { border-color: var(--po-blue); }
+  .lang .menu a:not([aria-current="true"]):hover { background: var(--po-gray-50); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn, .circle, .lang .car { transition: none; }
+}

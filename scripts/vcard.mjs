@@ -1,7 +1,8 @@
 // Arma el vCard 3.0 de una tarjeta de data/cards.json.
 // El orden de las líneas replica contacto.vcf de la raíz; PHOTO va justo después de FN (BUG-0001).
 
-const SITIO = 'https://www.monitorone.com';
+// Datos de empresa por defecto (MonitorOne); las tarjetas de otra empresa pasan los suyos.
+const MONITORONE = { org: 'MonitorOne', url: 'https://www.monitorone.com' };
 
 // Escapa un valor de texto: primero la barra, luego `,` `;` y los saltos (RFC 2426 §4).
 export function esc(valor) {
@@ -34,18 +35,18 @@ export function plegar(linea) {
   return fisicas;
 }
 
-export function buildVcard(card, fotoJpeg) {
+export function buildVcard(card, fotoJpeg, { org, url } = MONITORONE) {
   const logicas = [
     'BEGIN:VCARD',
     'VERSION:3.0',
     `N;CHARSET=UTF-8:${esc(card.lastName)};${esc(card.firstName)};;;`,
     `FN;CHARSET=UTF-8:${esc(`${card.firstName} ${card.lastName}`)}`,
     `PHOTO;ENCODING=b;TYPE=JPEG:${Buffer.from(fotoJpeg).toString('base64')}`,
-    'ORG;CHARSET=UTF-8:MonitorOne',
+    `ORG;CHARSET=UTF-8:${esc(org)}`,
     `TITLE;CHARSET=UTF-8:${esc(card.role.en)}`,
     `TEL;TYPE=CELL:${card.phone}`,
     `EMAIL;TYPE=WORK:${card.email}`,
-    `URL:${SITIO}`,
+    `URL:${url}`,
   ];
   if (card.wechat) {
     logicas.push(`item1.URL:weixin://dl/chat?${card.wechat}`, 'item1.X-ABLabel:WeChat');

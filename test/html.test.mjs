@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
+import { readFileSync, statSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 const raiz = new URL('../', import.meta.url).pathname;
@@ -140,9 +140,15 @@ const textoVisible = (html) => html
   .replace(/<script>[\s\S]*?<\/script>/g, '')
   .replace(/<[^>]+>/g, ' ');
 const TARJETAS = JSON.parse(readFileSync(join(raiz, 'data/cards.json'), 'utf8')).cards;
+// Idiomas de cada empresa: MonitorOne tiene cinco; Politropia, inglés y español.
+const LOCALES_EMPRESA = {
+  monitorone: locales,
+  politropia: JSON.parse(readFileSync(join(raiz, 'i18n/politropia.json'), 'utf8')).locales,
+};
 for (const card of TARJETAS) {
+  const localesCard = LOCALES_EMPRESA[card.company ?? 'monitorone'];
   const rutas = card.active
-    ? Object.values(locales).map((l) => `${card.slug}/${l.dir}index.html`)
+    ? Object.values(localesCard).map((l) => `${card.slug}/${l.dir}index.html`)
     : [`${card.slug}/index.html`];
   for (const ruta of rutas) {
     test(`[${ruta}] sin teléfono ni correo como texto visible`, () => {
@@ -157,7 +163,7 @@ for (const card of TARJETAS) {
         const html = readFileSync(join(raiz, ruta), 'utf8');
         assert.match(html, /<meta name="robots" content="noindex">/);
         const alternos = [...html.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">/g)];
-        assert.equal(alternos.length, Object.keys(locales).length, 'cuatro alternos y x-default');
+        assert.equal(alternos.length, Object.keys(localesCard).length, 'un alterno por cada otro idioma y x-default');
         for (const ref of refsLocales(html)) assert.ok(existsSync(resuelve(ruta, ref)), `no existe ${ref} desde ${ruta}`);
       });
     }
@@ -172,19 +178,29 @@ test('Google Fonts en todas las páginas salvo zh-Hans, que usa la pila del sist
   }
 });
 
-function pesoDir(dir) {
-  let total = 0;
-  for (const nombre of readdirSync(dir)) {
-    const ruta = join(dir, nombre);
-    total += statSync(ruta).isDirectory() ? pesoDir(ruta) : statSync(ruta).size;
+// Peso real de una página: su HTML, cada archivo local que referencia (CSS, logos, íconos) y lo que
+// el CSS carga con url(). Contar assets/ entero sumaría los logos de otras empresas que no descarga.
+function pesoPagina(p) {
+  let total = Buffer.byteLength(p.html);
+  const vistos = new Set();
+  const suma = (ruta) => {
+    if (vistos.has(ruta)) return;
+    vistos.add(ruta);
+    total += statSync(ruta).size;
+    if (!ruta.endsWith('.css')) return;
+    for (const m of readFileSync(ruta, 'utf8').matchAll(/url\((?:"|')?([^)"']+)(?:"|')?\)/g)) {
+      if (!/^(data:|https?:)/.test(m[1])) suma(join(dirname(ruta), m[1]));
+    }
+  };
+  for (const ref of refsLocales(p.html)) {
+    if (!ref.endsWith('.vcf')) suma(resuelve(p.ruta, ref));
   }
   return total;
 }
 
 test('cada página con CSS e imágenes pesa < 300 KB', () => {
-  const comun = pesoDir(join(raiz, 'css')) + pesoDir(join(raiz, 'assets'));
   for (const p of PAGINAS) {
-    const total = Buffer.byteLength(p.html) + comun;
+    const total = pesoPagina(p);
     assert.ok(total < 300 * 1024, `${p.ruta} pesa ${total} bytes`);
   }
 });

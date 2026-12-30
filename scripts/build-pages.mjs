@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadDb } from './cards-db.mjs';
+import { loadDb, empresaDe } from './cards-db.mjs';
 import { buildVcard } from './vcard.mjs';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -151,6 +151,8 @@ export function buildPages({
       site,
       pageUrl: `${site}${prefijo}${actual.dir}`,
       name: esc(valores.name),
+      firstName: esc(card.firstName),
+      lastName: esc(card.lastName),
       role: esc(role),
       telHref: esc(`tel:${card.phone}`),
       mailHref: esc(`mailto:${card.email}`),
@@ -183,19 +185,40 @@ function paginaInactiva(strings, template, slug) {
   return rellenar(template, vars, `${slug}/ (inactiva)`);
 }
 
+// Landing de cada empresa: textos, plantilla, foto del vCard y datos de empresa del vCard.
+// MonitorOne usa los parámetros de buildSite (así las pruebas pueden inyectarlos); las demás
+// empresas se leen del disco solo si alguna tarjeta las usa.
+const EMPRESAS_SITIO = {
+  politropia: () => ({
+    strings: leerJson('i18n/politropia.json'),
+    template: leerTexto('templates/page-politropia.html'),
+    foto: readFileSync(join(RAIZ, 'assets/politropia/vcard-photo.jpg')),
+    vcard: { org: 'Politropia', url: 'https://politropia.com' },
+  }),
+};
+
 // Sitio completo: ruta relativa al repo → contenido. La raíz (5 páginas y contacto.vcf) sale de la
-// tarjeta root; cada tarjeta activa tiene además <slug>/ con sus 5 páginas y su contacto.vcf, y
-// cada inactiva solo <slug>/index.html neutro.
+// tarjeta root, siempre de MonitorOne; cada tarjeta activa tiene además <slug>/ con las páginas de su
+// empresa y su contacto.vcf, y cada inactiva solo <slug>/index.html neutro.
 export function buildSite({
   strings = leerJson('i18n/strings.json'),
   template = leerTexto('templates/page.html'),
   inactiveTemplate = leerTexto('templates/inactive.html'),
   cards = loadDb(join(RAIZ, 'data/cards.json')).cards,
   foto = readFileSync(join(RAIZ, 'assets/vcard-photo.jpg')),
+  empresas = EMPRESAS_SITIO,
 } = {}) {
   const raiz = tarjetaRaiz(cards);
   const sitio = new Map(buildPages({ strings, template, card: raiz }));
   sitio.set('contacto.vcf', buildVcard(raiz, foto));
+  const cargadas = new Map();
+  const empresaDeTarjeta = (card) => {
+    const nombre = empresaDe(card);
+    if (nombre === 'monitorone') return { strings, template, foto, vcard: undefined };
+    if (!Object.hasOwn(empresas, nombre)) throw new Error(`cards: empresa desconocida "${nombre}"`);
+    if (!cargadas.has(nombre)) cargadas.set(nombre, empresas[nombre]());
+    return cargadas.get(nombre);
+  };
   for (const card of cards) {
     // El slug es una ruta en disco: sin el formato exacto no se genera nada.
     if (typeof card.slug !== 'string' || !SLUG.test(card.slug)) throw new Error(`cards: slug inválido "${card.slug}"`);
@@ -203,8 +226,9 @@ export function buildSite({
       sitio.set(`${card.slug}/index.html`, paginaInactiva(strings, inactiveTemplate, card.slug));
       continue;
     }
-    for (const [ruta, html] of buildPages({ strings, template, card, slug: card.slug })) sitio.set(ruta, html);
-    sitio.set(`${card.slug}/contacto.vcf`, buildVcard(card, foto));
+    const e = empresaDeTarjeta(card);
+    for (const [ruta, html] of buildPages({ strings: e.strings, template: e.template, card, slug: card.slug })) sitio.set(ruta, html);
+    sitio.set(`${card.slug}/contacto.vcf`, buildVcard(card, e.foto, e.vcard));
   }
   return sitio;
 }

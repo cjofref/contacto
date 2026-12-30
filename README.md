@@ -19,8 +19,9 @@ Los datos de las personas viven en `data/cards.json`, que solo modifica `scripts
     --linkedin ana-perez --wechat ana_perez1
   ```
 
-  Obligatorios: `--first-name`, `--last-name`, `--phone` (con `+`, formato internacional), `--email` y `--role-en`. Opcionales: `--linkedin`, `--wechat`, `--first-name-ascii`, el cargo en `es`, `pt`, `fr` y `zh` (`--role-<idioma>`; sin traducción se muestra el inglés) y `--role-inline-<idioma>`.
+  Obligatorios: `--first-name`, `--last-name`, `--phone` (con `+`, formato internacional), `--email` y `--role-en`. Opcionales: `--company` (`monitorone`, por defecto, o `politropia`), `--linkedin`, `--wechat`, `--first-name-ascii`, el cargo en `es`, `pt`, `fr` y `zh` (`--role-<idioma>`; sin traducción se muestra el inglés) y `--role-inline-<idioma>`.
 
+- **Empresa**: `--company politropia` genera la landing de Politropia (`templates/page-politropia.html`, `css/politropia.css`, textos en `i18n/politropia.json`) en inglés y en español (`/es/`), y un vCard con empresa Politropia, web politropia.com y el isotipo como foto (`assets/politropia/`). Sin `--company`, la tarjeta es de MonitorOne y tiene sus cinco idiomas. La tarjeta raíz siempre es de MonitorOne.
 - **Edición**: `node scripts/cards.mjs edit <slug> --phone +56987654321`. Un valor vacío (`--wechat ""`) borra un campo opcional. El slug no se edita.
 - **Baja**: `node scripts/cards.mjs disable <slug>`. La URL del tag sigue respondiendo, pero con una página neutra sin datos personales ni vCard. `enable <slug>` la reactiva. La tarjeta de Cristóbal (raíz) no se puede dar de baja.
 - **Consultas**: `list` muestra las tarjetas, `url <slug>` imprime la URL a grabar en el tag y `validate` revisa la base sin modificarla.

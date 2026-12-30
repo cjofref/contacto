@@ -8,6 +8,17 @@ El detalle de cada versión (qué, por qué, diagramas) está en `docs/changelog
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-30
+
+### Added
+- Landing de Politropia para tarjetas de esa empresa, con su logo, colores y textos, en inglés y español.
+- Cada tarjeta indica su empresa (MonitorOne o Politropia), y eso define su landing y la empresa del contacto descargable.
+- Tarjetas de Politropia para Cristóbal Jofré, Felipe Gutierrez y Daniela Llano.
+
+### Changed
+- Las tarjetas de MonitorOne quedan iguales: mismas direcciones, mismas páginas y mismo contacto.
+- La prueba de peso cuenta solo los archivos que carga cada página.
+
 ## [0.2.0] - 2026-12-02
 
 ### Added

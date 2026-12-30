@@ -8,7 +8,7 @@ import {
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { IDIOMAS, loadDb, saveDb, validateDb, newSlug } from './cards-db.mjs';
+import { IDIOMAS, loadDb, saveDb, validateDb, newSlug, empresaDe } from './cards-db.mjs';
 import { buildSite } from './build-pages.mjs';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -22,6 +22,7 @@ const SIMPLES = {
   email: 'email',
   linkedin: 'linkedin',
   wechat: 'wechat',
+  company: 'company',
 };
 const OBLIGATORIOS = new Set(['firstName', 'lastName', 'phone', 'email']);
 
@@ -212,7 +213,7 @@ function main(argv) {
     case 'list': {
       for (const c of cargar(ruta).cards) {
         const estado = c.active ? 'activa' : 'inactiva';
-        console.log(`${c.slug}  ${estado.padEnd(8)}  ${c.root ? 'raíz' : '    '}  ${c.firstName} ${c.lastName} · ${c.role?.en ?? '(sin role.en)'}`);
+        console.log(`${c.slug}  ${estado.padEnd(8)}  ${c.root ? 'raíz' : '    '}  ${empresaDe(c).padEnd(10)}  ${c.firstName} ${c.lastName} · ${c.role?.en ?? '(sin role.en)'}`);
       }
       return;
     }

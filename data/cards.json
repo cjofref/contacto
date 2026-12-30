@@ -54,6 +54,50 @@
       "phone": "+56978776733",
       "email": "patricio.ossandon@tecnoandina.cl",
       "linkedin": "patricio-ossand%C3%B3n-8300a615"
+    },
+    {
+      "slug": "8i65en76dg",
+      "active": true,
+      "company": "politropia",
+      "firstName": "Cristóbal",
+      "lastName": "Jofré",
+      "firstNameAscii": "Cristobal",
+      "role": {
+        "en": "COO",
+        "es": "COO"
+      },
+      "phone": "+56931929011",
+      "email": "cristobal.jofre@politropia.com",
+      "linkedin": "cristobaljofre",
+      "wechat": "cjofre13"
+    },
+    {
+      "slug": "sork67rhos",
+      "active": true,
+      "company": "politropia",
+      "firstName": "Felipe",
+      "lastName": "Gutierrez",
+      "role": {
+        "en": "CTO",
+        "es": "CTO"
+      },
+      "phone": "+56998298447",
+      "email": "felipe.gutierrez@politropia.com",
+      "linkedin": "fegulo"
+    },
+    {
+      "slug": "9qgzucdw89",
+      "active": true,
+      "company": "politropia",
+      "firstName": "Daniela",
+      "lastName": "Llano",
+      "role": {
+        "en": "Project Manager",
+        "es": "Project Manager"
+      },
+      "phone": "+56995717811",
+      "email": "daniela.llano@politropia.com",
+      "linkedin": "daniela-llano-recabal-409835a6"
     }
   ]
 }

@@ -10,7 +10,12 @@ export const IDIOMAS = ['en', 'es', 'pt', 'fr', 'zh'];
 export const RESERVADAS = new Set(['assets', 'css', 'docs', 'es', 'fr', 'i18n', 'pt', 'scripts', 'templates', 'test', 'zh', 'data']);
 
 // Orden fijo de las claves al guardar: el diff de cards.json queda estable entre ediciones.
-export const CAMPOS = ['slug', 'active', 'root', 'firstName', 'lastName', 'firstNameAscii', 'role', 'roleInline', 'phone', 'email', 'linkedin', 'wechat'];
+export const CAMPOS = ['slug', 'active', 'root', 'company', 'firstName', 'lastName', 'firstNameAscii', 'role', 'roleInline', 'phone', 'email', 'linkedin', 'wechat'];
+
+// Empresa de la tarjeta: define la landing, los textos y los datos de empresa del vCard.
+// Sin company la tarjeta es de MonitorOne (las tarjetas previas al campo no lo traen).
+export const EMPRESAS = ['monitorone', 'politropia'];
+export const empresaDe = (card) => card.company ?? 'monitorone';
 
 const SLUG = /^[a-z0-9]{10}$/;
 const E164 = /^\+[1-9][0-9]{7,14}$/;
@@ -67,6 +72,7 @@ function validarTarjeta(card, prefijo, errores) {
   else if (RESERVADAS.has(card.slug)) push(`slug: "${card.slug}" es una carpeta reservada`);
   if (typeof card.active !== 'boolean') push('active: debe ser booleano');
   if (card.root !== undefined && typeof card.root !== 'boolean') push('root: debe ser booleano');
+  if (card.company !== undefined && !EMPRESAS.includes(card.company)) push(`company: debe ser una de ${EMPRESAS.join(' ')}`);
 
   for (const [campo, obligatorio] of [['firstName', true], ['lastName', true], ['firstNameAscii', false]]) {
     const error = revisarTexto(campo, card[campo], obligatorio);
@@ -117,6 +123,8 @@ export function validateDb(db) {
   if (raices.length !== 1) errores.push(`root: debe haber exactamente una tarjeta con root: true (hay ${raices.length})`);
   for (const { card, prefijo } of raices) {
     if (card.active !== true) errores.push(`${prefijo}.active: la tarjeta raíz no puede estar inactiva`);
+    // La raíz ya está grabada como landing de MonitorOne (ADR-0001): no cambia de empresa.
+    if (empresaDe(card) !== 'monitorone') errores.push(`${prefijo}.company: la tarjeta raíz es de monitorone`);
   }
   return errores;
 }
