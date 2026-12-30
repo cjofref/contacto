@@ -1,0 +1,41 @@
+# Publica el sitio en GitHub Pages desde un runner propio (Mac de Cristóbal, etiqueta «pages»).
+# Los runners hospedados de GitHub quedaron bloqueados por el presupuesto de Actions de la cuenta;
+# un runner propio no consume ese presupuesto. Requiere el runner encendido al hacer push.
+name: Publicar en Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, macOS, pages]
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      # Empaquetado propio con el tar del sistema (bsdtar): actions/upload-pages-artifact exige gtar en macOS.
+      - name: Empaquetar el sitio
+        run: |
+          tar --dereference -cf "$RUNNER_TEMP/artifact.tar" \
+            --exclude=./.git --exclude=./.github --exclude=./node_modules --exclude=./test/artifacts \
+            -C "$GITHUB_WORKSPACE" .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: github-pages
+          path: ${{ runner.temp }}/artifact.tar
+          retention-days: 1
+          if-no-files-found: error
+      - id: deploy
+        uses: actions/deploy-pages@v4
