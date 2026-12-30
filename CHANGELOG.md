@@ -16,7 +16,8 @@ El detalle de cada versión (qué, por qué, diagramas) está en `docs/changelog
 - Tarjetas de Politropia para Cristóbal Jofré, Felipe Gutierrez y Daniela Llano.
 
 ### Changed
-- Las tarjetas de MonitorOne quedan iguales: mismas direcciones, mismas páginas y mismo contacto.
+- Todas las tarjetas se publican en Firebase Hosting: MonitorOne en `m1-contacto.web.app` y Politropia en `politropia-tarjetas.web.app` (GitHub Pages dejó de desplegar; ver ADR-0004).
+- Los tags grabados con `cjofref.github.io/contacto/` siguen funcionando con la versión anterior, pero ya no reciben cambios.
 - La prueba de peso cuenta solo los archivos que carga cada página.
 
 ## [0.2.0] - 2026-12-02
