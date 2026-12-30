@@ -36,6 +36,18 @@ Los datos de las personas viven en `data/cards.json`, que solo modifica `scripts
 
 El repo es público: carga solo datos profesionales y con el consentimiento de la persona. Después de la baja, los datos siguen en el historial de git.
 
+## Publicar las tarjetas de Politropia (Firebase Hosting)
+
+Las tarjetas de Politropia se publican en Firebase Hosting (proyecto `prj-internal-cjf`, sitio `politropia-tarjetas`, `https://politropia-tarjetas.web.app/<slug>/`); las de MonitorOne siguen en GitHub Pages. La dirección sale de `site` en `i18n/politropia.json`.
+
+```sh
+node scripts/cards.mjs build
+node scripts/firebase-dist.mjs          # arma dist/firebase/ solo con lo de Politropia
+npx -y firebase-tools deploy --only hosting
+```
+
+`firebase-dist.mjs` toma las páginas de `buildSite` y los archivos que esas páginas cargan. Antes de desplegar por primera vez hay que iniciar sesión con `npx -y firebase-tools login`.
+
 ## Editar textos y foto
 
 - **Textos de las páginas** (botones, pitch, módulos, mensaje de WhatsApp): edita `i18n/strings.json` (el nombre, el cargo y el WeChat salen de `data/cards.json`) y corre `node scripts/cards.mjs build`.

@@ -94,3 +94,28 @@ test('CLI: add y edit aceptan --company y list la muestra', () => {
   assert.equal(mala.status, 1);
   assert.match(mala.stderr, /company/);
 });
+
+test('dist de Firebase: solo tarjetas de Politropia y los archivos que cargan', async () => {
+  const { armarFirebase } = await import('../scripts/firebase-dist.mjs');
+  const rutas = [...armarFirebase({ cards: [CRISTOBAL, POLI] }).keys()].sort();
+  assert.deepEqual(rutas, [
+    'assets/politropia/apple-touch-icon.png',
+    'assets/politropia/favicon-32.png',
+    'assets/politropia/isotipo.svg',
+    'assets/politropia/logo-horizontal.png',
+    'css/politropia.css',
+    `${POLI.slug}/contacto.vcf`,
+    `${POLI.slug}/es/index.html`,
+    `${POLI.slug}/index.html`,
+  ]);
+  for (const r of rutas.filter((x) => !x.startsWith(POLI.slug))) assert.ok(existsSync(join(raiz, r)), `falta ${r}`);
+});
+
+test('las tarjetas de Politropia apuntan a Firebase y urlDe da esa dirección', async () => {
+  const { site } = JSON.parse(readFileSync(join(raiz, 'i18n/politropia.json'), 'utf8'));
+  assert.equal(site, 'https://politropia-tarjetas.web.app/');
+  assert.match(SITIO.get(`${POLI.slug}/index.html`), new RegExp(`<meta property="og:url" content="${site}${POLI.slug}/">`));
+  const { urlDe } = await import('../scripts/cards.mjs');
+  assert.equal(urlDe(POLI), `${site}${POLI.slug}/`);
+  assert.equal(urlDe(CRISTOBAL), 'https://cjofref.github.io/contacto/');
+});

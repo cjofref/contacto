@@ -95,8 +95,12 @@ function guardar(ruta, db) {
   saveDb(ruta, db);
 }
 
+// Textos de cada empresa: de ahí sale la dirección pública (site) de sus tarjetas.
+// Politropia se publica en Firebase Hosting; MonitorOne, en GitHub Pages.
+const TEXTOS_EMPRESA = { monitorone: 'i18n/strings.json', politropia: 'i18n/politropia.json' };
+
 export function urlDe(card) {
-  const { site } = JSON.parse(readFileSync(join(RAIZ, 'i18n/strings.json'), 'utf8'));
+  const { site } = JSON.parse(readFileSync(join(RAIZ, TEXTOS_EMPRESA[empresaDe(card)]), 'utf8'));
   // La tarjeta raíz ya está grabada con la URL del sitio: se mantiene esa.
   return card.root ? site : `${site}${card.slug}/`;
 }
