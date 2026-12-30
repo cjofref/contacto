@@ -1,14 +1,25 @@
 {
-  "hosting": {
-    "site": "politropia-tarjetas",
-    "public": "dist/firebase",
-    "trailingSlash": true,
-    "redirects": [
-      { "source": "/", "destination": "https://politropia.com", "type": 302 }
-    ],
-    "headers": [
-      { "source": "**/*.vcf", "headers": [{ "key": "Content-Type", "value": "text/vcard; charset=utf-8" }, { "key": "Cache-Control", "value": "no-cache" }] },
-      { "source": "**/*.html", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
-    ]
-  }
+  "hosting": [
+    {
+      "site": "m1-contacto",
+      "public": "dist/m1-contacto",
+      "trailingSlash": true,
+      "headers": [
+        { "source": "**/*.vcf", "headers": [{ "key": "Content-Type", "value": "text/vcard; charset=utf-8" }, { "key": "Cache-Control", "value": "no-cache" }] },
+        { "source": "**/*.html", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
+      ]
+    },
+    {
+      "site": "politropia-tarjetas",
+      "public": "dist/politropia-tarjetas",
+      "trailingSlash": true,
+      "redirects": [
+        { "source": "/", "destination": "https://politropia.com", "type": 302 }
+      ],
+      "headers": [
+        { "source": "**/*.vcf", "headers": [{ "key": "Content-Type", "value": "text/vcard; charset=utf-8" }, { "key": "Cache-Control", "value": "no-cache" }] },
+        { "source": "**/*.html", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
+      ]
+    }
+  ]
 }

@@ -97,7 +97,7 @@ test('CLI: add y edit aceptan --company y list la muestra', () => {
 
 test('dist de Firebase: solo tarjetas de Politropia y los archivos que cargan', async () => {
   const { armarFirebase } = await import('../scripts/firebase-dist.mjs');
-  const rutas = [...armarFirebase({ cards: [CRISTOBAL, POLI] }).keys()].sort();
+  const rutas = [...armarFirebase({ empresa: 'politropia', cards: [CRISTOBAL, POLI] }).keys()].sort();
   assert.deepEqual(rutas, [
     'assets/politropia/apple-touch-icon.png',
     'assets/politropia/favicon-32.png',
@@ -117,5 +117,15 @@ test('las tarjetas de Politropia apuntan a Firebase y urlDe da esa dirección', 
   assert.match(SITIO.get(`${POLI.slug}/index.html`), new RegExp(`<meta property="og:url" content="${site}${POLI.slug}/">`));
   const { urlDe } = await import('../scripts/cards.mjs');
   assert.equal(urlDe(POLI), `${site}${POLI.slug}/`);
-  assert.equal(urlDe(CRISTOBAL), 'https://cjofref.github.io/contacto/');
+  assert.equal(urlDe(CRISTOBAL), 'https://m1-contacto.web.app/');
+});
+
+test('dist de Firebase de MonitorOne: raíz y tarjetas de MonitorOne, nada de Politropia', async () => {
+  const { armarFirebase } = await import('../scripts/firebase-dist.mjs');
+  const M1 = { ...POLI, slug: 'm0n1t0r0n1', company: 'monitorone' };
+  const rutas = [...armarFirebase({ empresa: 'monitorone', cards: [CRISTOBAL, M1, POLI] }).keys()];
+  for (const r of ['index.html', 'es/index.html', 'zh/index.html', 'contacto.vcf', 'css/styles.css', `${M1.slug}/pt/index.html`, `${M1.slug}/contacto.vcf`]) {
+    assert.ok(rutas.includes(r), `falta ${r}`);
+  }
+  assert.ok(!rutas.some((r) => r.startsWith(`${POLI.slug}/`) || r.includes('politropia')), 'se coló Politropia');
 });

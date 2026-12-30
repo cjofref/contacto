@@ -4,8 +4,8 @@ Guía para grabar (o regrabar) el tag NFC de una tarjeta. El tag guarda solo una
 
 ## Qué grabar
 
-- **URL exacta**: la que imprime `node scripts/cards.mjs url <slug>`, con la forma `https://cjofref.github.io/contacto/<slug>/`. Cada persona tiene la suya; verifica con `node scripts/cards.mjs list` el slug de cada una.
-- **Tarjeta de Cristóbal (raíz)**: sigue siendo `https://cjofref.github.io/contacto/`; es la que ya está grabada y no cambia.
+- **URL exacta**: la que imprime `node scripts/cards.mjs url <slug>`, con la forma `https://m1-contacto.web.app/<slug>/` (MonitorOne) o `https://politropia-tarjetas.web.app/<slug>/` (Politropia). Cada persona tiene la suya; verifica con `node scripts/cards.mjs list` el slug de cada una.
+- **Tarjeta de Cristóbal (raíz)**: ahora es `https://m1-contacto.web.app/`. El tag grabado antes con `https://cjofref.github.io/contacto/` sigue funcionando, pero muestra la última versión publicada en GitHub Pages y ya no recibe cambios; para que los reciba, regrábalo con la dirección nueva.
 - **Con la barra final** y sin parámetros. La página elige sola el idioma del teléfono (inglés, español, portugués, francés o chino); no hace falta grabar una URL por idioma.
 - Un solo registro en el tag: tipo **URL/URI**. No agregues registros de texto, de contacto ni de WiFi.
 

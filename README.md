@@ -1,6 +1,6 @@
 # NFC Contact
 
-Plataforma de tarjetas NFC de Monitor One. Cada tarjeta tiene su URL: la de Cristóbal Jofré es `https://cjofref.github.io/contacto/` y las demás `https://cjofref.github.io/contacto/<slug>/`. Al tocar el tag con un teléfono se abre la página, que presenta a Monitor One en cinco idiomas (inglés en la raíz de la tarjeta, `/es/`, `/pt/`, `/fr/`, `/zh/`) y permite guardar el contacto de la persona (`contacto.vcf`, vCard 3.0) en iPhone y Android. Es un sitio estático en GitHub Pages.
+Plataforma de tarjetas NFC de Monitor One. Cada tarjeta tiene su URL: la de Cristóbal Jofré es `https://m1-contacto.web.app/` y las demás de MonitorOne `https://m1-contacto.web.app/<slug>/` (ver «Publicar»). Al tocar el tag con un teléfono se abre la página, que presenta a Monitor One en cinco idiomas (inglés en la raíz de la tarjeta, `/es/`, `/pt/`, `/fr/`, `/zh/`) y permite guardar el contacto de la persona (`contacto.vcf`, vCard 3.0) en iPhone y Android. Es un sitio estático en Firebase Hosting.
 
 ## Requisitos
 
@@ -36,17 +36,17 @@ Los datos de las personas viven en `data/cards.json`, que solo modifica `scripts
 
 El repo es público: carga solo datos profesionales y con el consentimiento de la persona. Después de la baja, los datos siguen en el historial de git.
 
-## Publicar las tarjetas de Politropia (Firebase Hosting)
+## Publicar (Firebase Hosting)
 
-Las tarjetas de Politropia se publican en Firebase Hosting (proyecto `prj-internal-cjf`, sitio `politropia-tarjetas`, `https://politropia-tarjetas.web.app/<slug>/`); las de MonitorOne siguen en GitHub Pages. La dirección sale de `site` en `i18n/politropia.json`.
+Todas las tarjetas se publican en Firebase Hosting, proyecto `prj-internal-cjf`, con un sitio por empresa: MonitorOne en `https://m1-contacto.web.app/` (la raíz es la tarjeta de Cristóbal y las demás van en `<slug>/`) y Politropia en `https://politropia-tarjetas.web.app/<slug>/`. La dirección sale de `site` en `i18n/strings.json` y en `i18n/politropia.json`. GitHub Pages (`cjofref.github.io/contacto/`) quedó con la última versión publicada antes del cambio, y los tags ya grabados con esa dirección siguen funcionando.
 
 ```sh
 node scripts/cards.mjs build
-node scripts/firebase-dist.mjs          # arma dist/firebase/ solo con lo de Politropia
+node scripts/firebase-dist.mjs          # arma dist/m1-contacto/ y dist/politropia-tarjetas/
 npx -y firebase-tools deploy --only hosting
 ```
 
-`firebase-dist.mjs` toma las páginas de `buildSite` y los archivos que esas páginas cargan. Antes de desplegar por primera vez hay que iniciar sesión con `npx -y firebase-tools login`.
+`firebase-dist.mjs` toma las páginas de `buildSite` y los archivos que esas páginas cargan, separados por empresa. Antes de desplegar por primera vez hay que iniciar sesión con `npx -y firebase-tools login`.
 
 ## Editar textos y foto
 
@@ -73,7 +73,7 @@ python3 -m http.server 8000 &
 BASE_URL=http://localhost:8000/ node test/e2e.mjs
 ```
 
-Contra el sitio publicado: `BASE_URL=https://cjofref.github.io/contacto/ node test/e2e.mjs`. El e2e también recorre una tarjeta por slug (redirección por idioma, vCard y sin scroll horizontal a 390×844).
+Contra el sitio publicado: `BASE_URL=https://m1-contacto.web.app/ node test/e2e.mjs`. El e2e también recorre una tarjeta por slug (redirección por idioma, vCard y sin scroll horizontal a 390×844).
 
 ## Grabar el tag NFC
 
